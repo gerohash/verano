@@ -1,0 +1,447 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  Check,
+  Flag,
+  ImagePlus,
+  Layers,
+  Plus,
+  Sparkles,
+  Star,
+  UsersRound,
+  X,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react'
+import {
+  MISSION_CATEGORIES,
+  type MissionCategory,
+  type MissionDraft,
+  type MissionType,
+  type MissionView,
+} from '../../data/missions'
+import { cn } from '../../lib/cn'
+import { prepareCover } from '../../lib/image'
+import { ModalShell } from '../ui/ModalShell'
+
+const TYPE_OPTIONS: Array<{
+  value: MissionType
+  description: string
+  icon: LucideIcon
+}> = [
+  { value: 'Principal', description: 'El gran objetivo del verano.', icon: Flag },
+  { value: 'Secundaria', description: 'Retos que suman al camino.', icon: Layers },
+  { value: 'Espontánea', description: 'Un plan que surge y se recuerda.', icon: Sparkles },
+]
+
+const inputClass =
+  'h-11 w-full rounded-lg border border-line bg-[#0a0f19] px-3.5 text-[12.5px] text-white placeholder:text-muted/50 transition focus:border-warmLine focus:outline-none focus:ring-2 focus:ring-gold/20'
+
+interface MissionFormModalProps {
+  open: boolean
+  mission: MissionView | null
+  onClose: () => void
+  onSubmit: (draft: MissionDraft) => void
+}
+
+export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFormModalProps) {
+  const [type, setType] = useState<MissionType>('Principal')
+  const [category, setCategory] = useState<MissionCategory>('Cultura')
+  const [isGroup, setIsGroup] = useState(false)
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [points, setPoints] = useState('25')
+  const [xp, setXp] = useState('50')
+  const [coverUrl, setCoverUrl] = useState<string | undefined>(undefined)
+  const [coverFile, setCoverFile] = useState<File | undefined>(undefined)
+  const [coverError, setCoverError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+
+    if (mission) {
+      setType(mission.type)
+      setCategory(mission.category)
+      setIsGroup(mission.isGroup)
+      setTitle(mission.title)
+      setDescription(mission.description)
+      setPoints(String(mission.points))
+      setXp(String(mission.xp))
+      setCoverUrl(mission.coverUrl)
+      setCoverFile(undefined)
+    } else {
+      setType('Principal')
+      setCategory('Cultura')
+      setIsGroup(false)
+      setTitle('')
+      setDescription('')
+      setPoints('25')
+      setXp('50')
+      setCoverUrl(undefined)
+      setCoverFile(undefined)
+    }
+
+    setCoverError(null)
+    setFormError(null)
+  }, [open, mission])
+
+  const isEditing = Boolean(mission)
+
+  async function onCoverSelected(file: File | undefined) {
+    if (!file) return
+    setCoverError(null)
+
+    try {
+      setCoverUrl(await prepareCover(file))
+      setCoverFile(file)
+    } catch (error) {
+      setCoverError(error instanceof Error ? error.message : 'No pudimos cargar la imagen.')
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setFormError(null)
+
+    const cleanTitle = title.trim()
+    const cleanDescription = description.trim()
+    const numericPoints = Number(points)
+    const numericXp = Number(xp)
+
+    if (cleanTitle.length < 3) {
+      setFormError('Poné un nombre de al menos 3 caracteres.')
+      return
+    }
+    if (!cleanDescription) {
+      setFormError('Sumá una descripción corta para la misión.')
+      return
+    }
+    if (!Number.isFinite(numericPoints) || numericPoints < 0) {
+      setFormError('Los puntos deben ser un número igual o mayor a 0.')
+      return
+    }
+    if (!Number.isFinite(numericXp) || numericXp < 0) {
+      setFormError('La XP debe ser un número igual o mayor a 0.')
+      return
+    }
+
+    onSubmit({
+      title: cleanTitle,
+      description: cleanDescription,
+      category,
+      type,
+      isGroup,
+      points: Math.round(numericPoints),
+      xp: Math.round(numericXp),
+      coverUrl,
+      coverFile,
+    })
+  }
+
+  return (
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      labelledBy="mission-form-title"
+      className="max-w-[640px] overflow-hidden"
+    >
+      <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col sm:max-h-[90vh]">
+        <header className="flex items-start justify-between gap-4 border-b border-line/70 px-5 py-5 sm:px-6">
+          <div>
+            <p className="eyebrow text-gold/80">Panel de administrador</p>
+            <h2
+              id="mission-form-title"
+              className="mt-1.5 text-[20px] font-semibold tracking-[-0.02em] text-white"
+            >
+              {isEditing ? 'Editar misión' : 'Nueva misión'}
+            </h2>
+            <p className="mt-1 text-[11.5px] text-muted">
+              Solo Gero puede crear y editar misiones.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="icon-btn -mr-1 -mt-1 shrink-0"
+          >
+            <X size={18} />
+          </button>
+        </header>
+
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
+            <section>
+              <p className="eyebrow mb-2.5">Tipo de misión</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {TYPE_OPTIONS.map((option) => {
+                  const Icon = option.icon
+                  const active = type === option.value
+
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setType(option.value)}
+                      className={cn(
+                        'rounded-xl border p-3 text-left transition',
+                        active
+                          ? 'border-warmLine bg-warm'
+                          : 'border-line bg-[#0b101b] hover:border-[#2a3648]',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex h-8 w-8 items-center justify-center rounded-lg border',
+                          active
+                            ? 'border-warmLine bg-[#332d1c] text-gold'
+                            : 'border-line bg-[#131a28] text-muted',
+                        )}
+                      >
+                        <Icon size={15} strokeWidth={1.7} />
+                      </span>
+                      <span
+                        className={cn(
+                          'mt-2 block text-[12px] font-semibold',
+                          active ? 'text-gold' : 'text-white',
+                        )}
+                      >
+                        {option.value}
+                      </span>
+                      <span className="mt-0.5 block text-[9.5px] leading-snug text-muted">
+                        {option.description}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+
+            <section>
+              <p className="eyebrow mb-2.5">Categoría</p>
+              <div className="flex flex-wrap gap-2">
+                {MISSION_CATEGORIES.map((option) => {
+                  const active = category === option
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setCategory(option)}
+                      className={cn(
+                        'rounded-full border px-4 py-2 text-[12px] font-medium transition',
+                        active
+                          ? 'border-warmLine bg-warm text-gold'
+                          : 'border-line bg-[#111622] text-fog hover:border-[#2a3648] hover:text-white',
+                      )}
+                    >
+                      {option}
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+
+            <section className="flex items-center justify-between gap-4 rounded-xl border border-line bg-[#0b101b] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <UsersRound size={17} strokeWidth={1.7} className="shrink-0 text-gold" />
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-medium text-white">¿Es una misión grupal?</p>
+                  <p className="mt-0.5 text-[10.5px] text-muted">
+                    También aparece en el filtro Grupales. Si la completa un admin,
+                    cuenta para todos.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isGroup}
+                aria-label="¿Es una misión grupal?"
+                onClick={() => setIsGroup((value) => !value)}
+                className={cn(
+                  'relative h-6 w-11 shrink-0 rounded-full border transition',
+                  isGroup ? 'border-gold/50 bg-gold' : 'border-line bg-[#1b2331]',
+                )}
+              >
+                <span
+                  className={cn(
+                    'absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all',
+                    isGroup ? 'left-[22px] bg-[#171208]' : 'left-1 bg-fog',
+                  )}
+                />
+              </button>
+            </section>
+
+            <section>
+              <label htmlFor="mission-title" className="eyebrow mb-2.5 block">
+                Nombre de la misión
+              </label>
+              <input
+                id="mission-title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={80}
+                autoFocus
+                placeholder="Ej. Pasarse 3 videojuegos"
+                className={inputClass}
+              />
+            </section>
+
+            <section>
+              <label htmlFor="mission-description" className="eyebrow mb-2.5 block">
+                Descripción
+              </label>
+              <textarea
+                id="mission-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                maxLength={200}
+                rows={3}
+                placeholder="Contá en una línea de qué se trata."
+                className={cn(inputClass, 'h-auto min-h-[92px] resize-none py-3 leading-relaxed')}
+              />
+            </section>
+
+            <section>
+              <p className="eyebrow mb-2.5">Recompensas</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="mission-points" className="mb-1.5 block text-[10.5px] text-muted">
+                    Puntos
+                  </label>
+                  <div className="relative">
+                    <Star
+                      size={14}
+                      strokeWidth={1.8}
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gold"
+                    />
+                    <input
+                      id="mission-points"
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      value={points}
+                      onChange={(event) => setPoints(event.target.value)}
+                      className={cn(inputClass, 'pl-9')}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="mission-xp" className="mb-1.5 block text-[10.5px] text-muted">
+                    XP
+                  </label>
+                  <div className="relative">
+                    <Zap
+                      size={14}
+                      strokeWidth={1.8}
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gold"
+                    />
+                    <input
+                      id="mission-xp"
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      value={xp}
+                      onChange={(event) => setXp(event.target.value)}
+                      className={cn(inputClass, 'pl-9')}
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <span className="eyebrow">Portada</span>
+                <span className="text-[10px] text-muted">Recomendado: 800x450px</span>
+              </div>
+
+              <label className="group relative block h-[132px] cursor-pointer overflow-hidden rounded-xl border border-dashed border-line bg-[#0a0f19] transition hover:border-gold/40">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    void onCoverSelected(file)
+                  }}
+                />
+
+                {coverUrl ? (
+                  <>
+                    <img
+                      src={coverUrl}
+                      alt="Portada elegida"
+                      className="h-full w-full object-cover opacity-75"
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-[#0b0f19]/80 px-3 py-2 text-center text-[10.5px] font-medium text-white backdrop-blur-sm">
+                      Cambiar portada
+                    </span>
+                  </>
+                ) : (
+                  <span className="flex h-full flex-col items-center justify-center gap-1.5 px-4 text-center">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-[#111622] text-gold">
+                      <ImagePlus size={16} strokeWidth={1.7} />
+                    </span>
+                    <span className="text-[11.5px] font-medium text-white">Subir portada</span>
+                    <span className="text-[10px] text-muted">Hacé clic para elegir una imagen</span>
+                  </span>
+                )}
+              </label>
+
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <p className="text-[10px] text-muted">
+                  Se sube a Supabase Storage junto con la misión.
+                </p>
+                {coverUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCoverUrl(undefined)
+                      setCoverFile(undefined)
+                      setCoverError(null)
+                    }}
+                    className="shrink-0 text-[10.5px] text-muted transition hover:text-[#e2a297]"
+                  >
+                    Quitar portada
+                  </button>
+                )}
+              </div>
+              {coverError && (
+                <p role="alert" className="mt-2 text-[10.5px] text-[#e2a297]">
+                  {coverError}
+                </p>
+              )}
+            </section>
+
+            {formError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-[#4a2a24] bg-[#2a1a17]/60 px-3 py-2 text-[11px] text-[#e2a297]"
+              >
+                {formError}
+              </p>
+            )}
+          </div>
+
+          <footer className="flex items-center justify-end gap-2 border-t border-line/70 bg-[#0e1420] px-5 py-4 sm:px-6">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-line px-4 text-[12px] font-medium text-fog transition hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn-gold h-10 px-4">
+              {isEditing ? <Check size={15} strokeWidth={2} /> : <Plus size={15} strokeWidth={2} />}
+              {isEditing ? 'Guardar cambios' : 'Crear misión'}
+            </button>
+          </footer>
+        </form>
+      </div>
+    </ModalShell>
+  )
+}

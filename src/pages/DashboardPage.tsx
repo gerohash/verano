@@ -1,0 +1,27 @@
+import { ActiveMissionCard } from '../components/dashboard/ActiveMissionCard'
+import { GroupProgressCard } from '../components/dashboard/GroupProgressCard'
+import { HeroBanner } from '../components/dashboard/HeroBanner'
+import { PlayerCard } from '../components/dashboard/PlayerCard'
+import { RankingCard } from '../components/dashboard/RankingCard'
+import { RecentMedals } from '../components/dashboard/RecentMedals'
+
+export default function DashboardPage() {
+  return (
+    <div className="animate-fade-up space-y-8 pb-2">
+      <HeroBanner />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_352px]">
+        <div className="min-w-0 space-y-8">
+          <PlayerCard />
+          <ActiveMissionCard />
+          <RecentMedals />
+        </div>
+
+        <div className="min-w-0 space-y-8">
+          <RankingCard />
+          <GroupProgressCard />
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,390 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import {
+  iconForMission,
+  resolveMissionForUser,
+  type Mission,
+  type MissionDraft,
+  type MissionIcon,
+  type MissionProgress,
+  type MissionUserState,
+  type MissionView,
+} from '../data/missions'
+import type { User } from '../data/users'
+import {
+  isStoragePath,
+  resolveMediaUrl,
+  uploadMedia,
+} from '../lib/supabaseMedia'
+import { supabase } from '../lib/supabase'
+import { useAuth } from './AuthContext'
+
+interface MissionStateRow {
+  user_id: string
+  status: 'progress' | 'done'
+  completed_at: string | null
+  completed_on: string | null
+}
+
+interface MissionRow {
+  id: string
+  title: string
+  description: string | null
+  category: MissionDraft['category']
+  type: MissionDraft['type']
+  is_group: boolean
+  points: number
+  xp: number
+  cover_url: string | null
+  icon: string
+  progress: MissionProgress | null
+  meta: string | null
+  group_completed: boolean
+  group_completed_at: string | null
+  group_completed_on: string | null
+  group_completed_by: string | null
+  created_at: string
+  mission_states?: MissionStateRow[]
+}
+
+interface MissionsContextValue {
+  /** Colección completa sin resolver, usada para derivar el progreso de todos. */
+  allMissions: Mission[]
+  /** Misiones resueltas para el usuario logueado. */
+  missions: MissionView[]
+  createMission: (draft: MissionDraft) => Promise<Mission>
+  updateMission: (id: string, draft: MissionDraft) => Promise<void>
+  deleteMission: (id: string) => Promise<void>
+  /** Pasa una misión disponible a “En proceso” para el usuario activo. */
+  startMission: (id: string) => Promise<boolean>
+  /** Marca una misión en proceso como completada para el usuario activo. */
+  completeMission: (id: string) => Promise<MissionView | null>
+}
+
+function completionLabel(date = new Date()) {
+  return new Intl.DateTimeFormat('es-AR', {
+    day: 'numeric',
+    month: 'short',
+  })
+    .format(date)
+    .replace('.', '')
+}
+
+function completionLabelFromValue(
+  text: string | null | undefined,
+  fallbackIso: string | null | undefined,
+) {
+  if (text) return text
+  if (!fallbackIso) return undefined
+  const date = new Date(fallbackIso)
+  return Number.isNaN(date.getTime()) ? undefined : completionLabel(date)
+}
+
+const MissionsContext = createContext<MissionsContextValue | null>(null)
+
+function newMissionId() {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
+  return `mission-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function profileSlug(users: User[], profileId: string | null): string | undefined {
+  if (!profileId) return undefined
+  return users.find((member) => member.profileId === profileId)?.id
+}
+
+async function mapMissionRow(
+  row: MissionRow,
+  users: User[],
+  states?: MissionStateRow[],
+): Promise<Mission> {
+  const rawStates = states ?? row.mission_states ?? []
+  const userStates: Record<string, MissionUserState> = {}
+
+  for (const state of rawStates) {
+    if (state.status !== 'progress' && state.status !== 'done') continue
+    const slug = profileSlug(users, state.user_id) ?? state.user_id
+    userStates[slug] = {
+      status: state.status,
+      completedOn: completionLabelFromValue(
+        state.completed_on,
+        state.completed_at,
+      ),
+    }
+  }
+
+  const rawCover = row.cover_url ?? undefined
+  const coverPath = isStoragePath(rawCover) ? rawCover : undefined
+  const coverUrl = await resolveMediaUrl(rawCover)
+
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description ?? '',
+    category: row.category,
+    type: row.type,
+    isGroup: row.is_group,
+    points: row.points,
+    xp: row.xp,
+    icon: row.icon as MissionIcon,
+    createdAt: row.created_at,
+    coverUrl,
+    coverPath,
+    progress: row.progress ?? undefined,
+    meta: row.meta ?? undefined,
+    userStates,
+    groupCompleted: row.group_completed,
+    groupCompletedOn: completionLabelFromValue(
+      row.group_completed_on,
+      row.group_completed_at,
+    ),
+    groupCompletedBy: profileSlug(users, row.group_completed_by),
+  }
+}
+
+async function fetchMissions(users: User[]): Promise<Mission[]> {
+  if (!supabase) throw new Error('Supabase no está configurado.')
+
+  const { data, error } = await supabase
+    .from('missions')
+    .select('*, mission_states(*)')
+    .order('created_at', { ascending: false })
+
+  if (error) throw new Error(error.message)
+
+  const rows = (data ?? []) as unknown as MissionRow[]
+  return Promise.all(rows.map((row) => mapMissionRow(row, users)))
+}
+
+export function MissionsProvider({ children }: { children: ReactNode }) {
+  const { user, users, refreshProgress } = useAuth()
+  const [storedMissions, setStoredMissions] = useState<Mission[]>([])
+
+  const loadMissions = useCallback(async () => {
+    if (!user || !supabase) {
+      setStoredMissions([])
+      return []
+    }
+
+    const next = await fetchMissions(users)
+    setStoredMissions(next)
+    return next
+  }, [user, users])
+
+  useEffect(() => {
+    if (!user || !supabase) {
+      setStoredMissions([])
+      return
+    }
+
+    void loadMissions().catch(() => setStoredMissions([]))
+  }, [loadMissions, user])
+
+  useEffect(() => {
+    if (!supabase || !user) return
+
+    const client = supabase
+    const channel = client
+      .channel('verano-missions')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'missions' },
+        () => void loadMissions().catch(() => undefined),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'mission_states' },
+        () => void loadMissions().catch(() => undefined),
+      )
+      .subscribe()
+
+    return () => {
+      void client.removeChannel(channel)
+    }
+  }, [loadMissions, user])
+
+  const missions = useMemo(
+    () => storedMissions.map((mission) => resolveMissionForUser(mission, user?.id)),
+    [storedMissions, user?.id],
+  )
+
+  const createMission = useCallback(
+    async (draft: MissionDraft) => {
+      if (!supabase || !user) throw new Error('No hay una sesión activa.')
+
+      const id = newMissionId()
+      let coverValue: string | null = null
+
+      if (draft.coverFile) {
+        coverValue = await uploadMedia(
+          draft.coverFile,
+          `${user.profileId}/missions`,
+        )
+      } else if (draft.coverUrl) {
+        coverValue = draft.coverUrl
+      }
+
+      const { data, error } = await supabase
+        .from('missions')
+        .insert({
+          id,
+          title: draft.title,
+          description: draft.description,
+          category: draft.category,
+          type: draft.type,
+          is_group: draft.isGroup,
+          points: draft.points,
+          xp: draft.xp,
+          cover_url: coverValue,
+          icon: iconForMission(draft),
+          created_by: user.profileId,
+        })
+        .select('*')
+        .single()
+
+      if (error) throw new Error(error.message)
+
+      const created = await mapMissionRow(
+        data as unknown as MissionRow,
+        users,
+        [],
+      )
+      await loadMissions()
+      return created
+    },
+    [loadMissions, user, users],
+  )
+
+  const updateMission = useCallback(
+    async (id: string, draft: MissionDraft) => {
+      if (!supabase || !user) throw new Error('No hay una sesión activa.')
+
+      const existing = storedMissions.find((mission) => mission.id === id)
+      let nextCover: string | null | undefined = undefined
+
+      if (draft.coverFile) {
+        nextCover = await uploadMedia(
+          draft.coverFile,
+          `${user.profileId}/missions`,
+        )
+      } else if (!draft.coverUrl) {
+        nextCover = null
+      } else if (existing && draft.coverUrl === existing.coverUrl) {
+        nextCover = existing.coverPath ?? existing.coverUrl ?? null
+      } else {
+        nextCover = draft.coverUrl
+      }
+
+      const payload: Record<string, unknown> = {
+        title: draft.title,
+        description: draft.description,
+        category: draft.category,
+        type: draft.type,
+        is_group: draft.isGroup,
+        points: draft.points,
+        xp: draft.xp,
+        cover_url: nextCover,
+        icon:
+          existing &&
+          existing.category === draft.category &&
+          existing.isGroup === draft.isGroup
+            ? existing.icon
+            : iconForMission(draft),
+      }
+
+      if (!draft.isGroup) {
+        payload.group_completed = false
+        payload.group_completed_at = null
+        payload.group_completed_on = null
+        payload.group_completed_by = null
+      }
+
+      const { error } = await supabase.from('missions').update(payload).eq('id', id)
+      if (error) throw new Error(error.message)
+
+      await loadMissions()
+      await refreshProgress()
+    },
+    [loadMissions, refreshProgress, storedMissions, user],
+  )
+
+  const deleteMission = useCallback(
+    async (id: string) => {
+      if (!supabase) throw new Error('Supabase no está configurado.')
+
+      const { error } = await supabase.from('missions').delete().eq('id', id)
+      if (error) throw new Error(error.message)
+
+      await loadMissions()
+      await refreshProgress()
+    },
+    [loadMissions, refreshProgress],
+  )
+
+  const startMission = useCallback(
+    async (id: string) => {
+      if (!supabase || !user) return false
+
+      const { error } = await supabase.rpc('start_mission', {
+        p_mission_id: id,
+      })
+      if (error) return false
+
+      await loadMissions()
+      return true
+    },
+    [loadMissions, user],
+  )
+
+  const completeMission = useCallback(
+    async (id: string) => {
+      if (!supabase || !user) return null
+
+      const { error } = await supabase.rpc('complete_mission', {
+        p_mission_id: id,
+      })
+      if (error) throw new Error(error.message)
+
+      await refreshProgress()
+      const next = await loadMissions()
+      const mission = next.find((item) => item.id === id)
+      return mission ? resolveMissionForUser(mission, user.id) : null
+    },
+    [loadMissions, refreshProgress, user],
+  )
+
+  const value = useMemo<MissionsContextValue>(
+    () => ({
+      allMissions: storedMissions,
+      missions,
+      createMission,
+      updateMission,
+      deleteMission,
+      startMission,
+      completeMission,
+    }),
+    [
+      storedMissions,
+      missions,
+      createMission,
+      updateMission,
+      deleteMission,
+      startMission,
+      completeMission,
+    ],
+  )
+
+  return <MissionsContext.Provider value={value}>{children}</MissionsContext.Provider>
+}
+
+export function useMissions(): MissionsContextValue {
+  const context = useContext(MissionsContext)
+  if (!context) throw new Error('useMissions debe usarse dentro de <MissionsProvider>.')
+  return context
+}
