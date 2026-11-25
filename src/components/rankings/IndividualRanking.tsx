@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext'
 import { getIndividualRanking } from '../../data/rankings'
 import { cn } from '../../lib/cn'
 import { Avatar } from '../ui/Avatar'
+import { LevelBadge } from '../ui/LevelBadge'
 
 const POSITION_STYLES = [
   'border-gold/40 bg-gold/10 text-gold',
@@ -80,6 +81,12 @@ export function IndividualRanking() {
                     >
                       {member.name}
                     </span>
+                    <LevelBadge
+                      level={member.level}
+                      levelName={member.levelName}
+                      size="sm"
+                      tooltipAlign="start"
+                    />
                     {isMe && (
                       <span className="shrink-0 rounded bg-[#3a3320] px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.08em] text-gold">
                         TÚ

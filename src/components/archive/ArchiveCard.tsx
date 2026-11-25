@@ -1,4 +1,4 @@
-import { Camera, Download, Film } from 'lucide-react'
+import { Camera, Eye, Film } from 'lucide-react'
 import type { ArchiveItem } from '../../data/archive'
 import { formatArchiveDate } from '../../data/archive'
 import type { User } from '../../data/users'
@@ -8,18 +8,31 @@ import { ARCHIVE_CATEGORY_VISUALS } from './archiveMeta'
 interface ArchiveCardProps {
   item: ArchiveItem
   author: User | undefined
-  onDownload: (item: ArchiveItem, authorName: string) => void
+  onOpen: (item: ArchiveItem) => void
 }
 
-export function ArchiveCard({ item, author, onDownload }: ArchiveCardProps) {
+export function ArchiveCard({ item, author, onOpen }: ArchiveCardProps) {
   const category = ARCHIVE_CATEGORY_VISUALS[item.category]
   const CategoryIcon = category.icon
-  const isVideo = item.type === 'Video'
+  const isVideo = item.type === 'Video' || item.mimeType.startsWith('video/')
   const TypeIcon = isVideo ? Film : Camera
   const extension = item.fileName.split('.').pop()?.toUpperCase() ?? item.type
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-[#2c3a4f]">
+    <article
+      role="button"
+      tabIndex={0}
+      aria-label={`Ver ${item.title}`}
+      title={`Ver ${item.title}`}
+      onClick={() => onOpen(item)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen(item)
+        }
+      }}
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-[#2c3a4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+    >
       <div
         className="relative h-[132px] overflow-hidden border-b border-line/70"
         style={{ background: category.gradient }}
@@ -50,15 +63,12 @@ export function ArchiveCard({ item, author, onDownload }: ArchiveCardProps) {
           {item.type}
         </span>
 
-        <button
-          type="button"
-          onClick={() => onDownload(item, author?.name ?? 'Alguien')}
-          aria-label={`Descargar ${item.title}`}
-          title="Descargar"
-          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#0b0f19]/55 text-fog backdrop-blur-sm transition hover:border-gold/40 hover:bg-[#0b0f19]/80 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+        <span
+          aria-hidden="true"
+          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#0b0f19]/55 text-fog backdrop-blur-sm transition group-hover:border-gold/40 group-hover:bg-[#0b0f19]/80 group-hover:text-gold"
         >
-          <Download size={14} strokeWidth={1.9} />
-        </button>
+          <Eye size={14} strokeWidth={1.9} />
+        </span>
 
         <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
           <span

@@ -47,14 +47,19 @@ export function MissionMenu({ mission, onEdit, onDelete }: MissionMenuProps) {
       {open && (
         <div
           role="menu"
+          // El menú vive dentro del wrapper, pero detenemos el evento para que
+          // ningún handler global de click-outside lo desmonte antes del click.
+          onMouseDown={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
           className="absolute right-0 top-full z-40 mt-2 w-40 animate-[soft-in_140ms_ease-out_both] rounded-xl border border-line bg-[#0e1420] p-1 shadow-2xl"
         >
           <button
             type="button"
             role="menuitem"
             onClick={() => {
-              setOpen(false)
               onEdit(mission)
+              setOpen(false)
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[12px] text-fog transition hover:bg-white/[0.04] hover:text-white"
           >
@@ -65,8 +70,8 @@ export function MissionMenu({ mission, onEdit, onDelete }: MissionMenuProps) {
             type="button"
             role="menuitem"
             onClick={() => {
-              setOpen(false)
               onDelete(mission)
+              setOpen(false)
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[12px] text-[#e2a297] transition hover:bg-[#2a1a17]"
           >

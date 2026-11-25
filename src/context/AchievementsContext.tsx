@@ -20,7 +20,7 @@ import {
   resolveMediaUrl,
   uploadMedia,
 } from '../lib/supabaseMedia'
-import { supabase } from '../lib/supabase'
+import { supabase, supabaseErrorMessage } from '../lib/supabase'
 import { useAuth } from './AuthContext'
 import { useToast } from './ToastContext'
 
@@ -48,6 +48,9 @@ interface AchievementRow {
 
 interface AchievementsContextValue {
   achievements: Achievement[]
+  loading: boolean
+  error: string | null
+  refreshAchievements: () => Promise<void>
   createAchievement: (draft: AchievementDraft) => Promise<Achievement>
   updateAchievement: (id: string, draft: AchievementDraft) => Promise<void>
   deleteAchievement: (id: string) => Promise<void>
@@ -149,7 +152,11 @@ async function fetchAchievements(users: User[]): Promise<Achievement[]> {
     .select('*, achievement_awards(user_id)')
     .order('created_at', { ascending: false })
 
-  if (error) throw new Error(error.message)
+  if (error) {
+    throw new Error(
+      supabaseErrorMessage(error, 'No pudimos cargar los logros desde Supabase.'),
+    )
+  }
 
   const rows = (data ?? []) as unknown as AchievementRow[]
   return Promise.all(rows.map((row) => mapAchievementRow(row, users)))
@@ -159,25 +166,46 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
   const { user, users, refreshProgress } = useAuth()
   const { showAchievementToast } = useToast()
   const [achievements, setAchievements] = useState<Achievement[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const loadAchievements = useCallback(async () => {
     if (!user || !supabase) {
       setAchievements([])
+      setError(null)
+      setLoading(false)
       return []
     }
 
-    const next = await fetchAchievements(users)
-    setAchievements(next)
-    return next
+    setLoading(true)
+    setError(null)
+
+    try {
+      const next = await fetchAchievements(users)
+      setAchievements(next)
+      return next
+    } catch (loadError) {
+      setError(
+        supabaseErrorMessage(loadError, 'No pudimos cargar los logros desde Supabase.'),
+      )
+      throw loadError
+    } finally {
+      setLoading(false)
+    }
   }, [user, users])
+
+  const refreshAchievements = useCallback(async () => {
+    await loadAchievements().catch(() => undefined)
+  }, [loadAchievements])
 
   useEffect(() => {
     if (!user || !supabase) {
       setAchievements([])
+      setError(null)
       return
     }
 
-    void loadAchievements().catch(() => setAchievements([]))
+    void loadAchievements().catch(() => undefined)
   }, [loadAchievements, user])
 
   useEffect(() => {
@@ -236,13 +264,17 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
         .select('*, achievement_awards(user_id)')
         .single()
 
-      if (error) throw new Error(error.message)
+      if (error) {
+        throw new Error(
+          supabaseErrorMessage(error, 'No pudimos guardar el logro en Supabase.'),
+        )
+      }
 
       const created = await mapAchievementRow(
         data as unknown as AchievementRow,
         users,
       )
-      await loadAchievements()
+      await loadAchievements().catch(() => undefined)
       return created
     },
     [loadAchievements, user, users],
@@ -283,9 +315,13 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
         })
         .eq('id', id)
 
-      if (error) throw new Error(error.message)
+      if (error) {
+        throw new Error(
+          supabaseErrorMessage(error, 'No pudimos guardar el logro en Supabase.'),
+        )
+      }
 
-      await loadAchievements()
+      await loadAchievements().catch(() => undefined)
       await refreshProgress()
     },
     [achievements, loadAchievements, refreshProgress, user],
@@ -296,9 +332,13 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
       if (!supabase) throw new Error('Supabase no está configurado.')
 
       const { error } = await supabase.from('achievements').delete().eq('id', id)
-      if (error) throw new Error(error.message)
+      if (error) {
+        throw new Error(
+          supabaseErrorMessage(error, 'No pudimos eliminar el logro en Supabase.'),
+        )
+      }
 
-      await loadAchievements()
+      await loadAchievements().catch(() => undefined)
       await refreshProgress()
     },
     [loadAchievements, refreshProgress],
@@ -320,9 +360,13 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
         p_user_id: target.profileId,
       })
 
-      if (error) throw new Error(error.message)
+      if (error) {
+        throw new Error(
+          supabaseErrorMessage(error, 'No pudimos guardar el logro en Supabase.'),
+        )
+      }
 
-      await loadAchievements()
+      await loadAchievements().catch(() => undefined)
       await refreshProgress()
 
       showAchievementToast({
@@ -398,9 +442,13 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
         },
       )
 
-      if (error) throw new Error(error.message)
+      if (error) {
+        throw new Error(
+          supabaseErrorMessage(error, 'No pudimos guardar el logro en Supabase.'),
+        )
+      }
 
-      await loadAchievements()
+      await loadAchievements().catch(() => undefined)
       await refreshProgress()
 
       unlocked.forEach((achievement) => {
@@ -426,6 +474,9 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AchievementsContextValue>(
     () => ({
       achievements,
+      loading,
+      error,
+      refreshAchievements,
       createAchievement,
       updateAchievement,
       deleteAchievement,
@@ -434,6 +485,9 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
     }),
     [
       achievements,
+      loading,
+      error,
+      refreshAchievements,
       createAchievement,
       updateAchievement,
       deleteAchievement,

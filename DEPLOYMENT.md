@@ -69,42 +69,13 @@ En **Authentication > Users > Add user**:
 
 El trigger `handle_new_user` crea automáticamente la fila en `public.profiles`.
 
-Si los usuarios ya existían antes de ejecutar el esquema, repará los perfiles con:
+Si los usuarios ya existían antes de ejecutar el esquema, ejecutá
+`supabase/repair-achievements.sql` en el SQL Editor. Ese script recupera los
+perfiles faltantes, asegura que Gero tenga `role = 'admin'` y recrea las
+políticas/RPC de Logros.
 
-```sql
-insert into public.profiles (id, slug, name, role)
-select
-  u.id,
-  split_part(u.email, '@', 1),
-  initcap(split_part(u.email, '@', 1)),
-  case
-    when split_part(u.email, '@', 1) = 'gero' then 'admin'
-    else 'member'
-  end
-from auth.users u
-on conflict (id) do update
-set slug = excluded.slug,
-    name = excluded.name,
-    role = excluded.role;
-```
-
-Después ajustá nombres, avatares y acentos:
-
-```sql
-update public.profiles p
-set name = v.name,
-    role = v.role,
-    avatar_url = v.avatar_url,
-    accent = v.accent
-from (
-  values
-    ('gero',  'Gero',  'admin',  '/gero.jpg',  'from-[#5a451b] to-[#201a0e]'),
-    ('tomi',  'Tomi',  'member', '/tomi.jpg',  'from-[#3f4a2c] to-[#172016]'),
-    ('nico',  'Nico',  'member', '/nico.jpg',  'from-[#2f4050] to-[#131c26]'),
-    ('mateo', 'Mateo', 'member', '/mateo.jpg', 'from-[#4d3630] to-[#211512]')
-) as v(slug, name, role, avatar_url, accent)
-where p.slug = v.slug;
-```
+También podés volver a ejecutar `supabase/schema.sql` completo: el bloque final
+hace la misma recuperación de perfiles y recarga la caché de PostgREST.
 
 ### Cerrar el registro público
 
@@ -682,8 +653,9 @@ dominio final.
 
 ### La app carga pero no hay datos compartidos
 
-Falta reemplazar los contextos locales por Supabase. Publicar no sincroniza
-`localStorage` entre teléfonos.
+Si `/rest/v1/profiles?select=*` devuelve `PGRST205` o `404`, el esquema no está
+aplicado. Ejecutá `supabase/schema.sql` completo en el SQL Editor y recargá la
+app. Publicar no sincroniza `localStorage` entre teléfonos.
 
 ### `/rankings` da 404 al recargar
 
@@ -694,6 +666,21 @@ y `public/_redirects`.
 
 El usuario no es admin o la sesión no está activa. Verificá `profiles.role` y
 que `auth.uid()` exista. Para misiones y logros, las escrituras son solo admin.
+
+### No aparecen o no funcionan los botones de Logros
+
+1. Confirmá que `supabase/schema.sql` se ejecutó sin errores.
+2. Ejecutá `supabase/repair-achievements.sql`.
+3. Verificá que Gero sea admin:
+
+```sql
+select slug, name, role from public.profiles order by slug;
+-- gero | Gero | admin
+```
+
+Sin `role = 'admin'`, `AdminOnly` oculta “Añadir logro” y el menú de asignar,
+editar y eliminar. Los logros automáticos se desbloquean al completar una misión
+o al abrir `/logros`; los manuales se asignan desde ese menú.
 
 ### El login dice “Invalid login credentials”
 
@@ -712,6 +699,7 @@ escuchando los canales. El SQL ya las agrega a `supabase_realtime`.
 ## Archivos creados para el despliegue
 
 - `supabase/schema.sql`: tablas, RLS, vista de progreso, RPCs, Storage y Realtime.
+- `supabase/repair-achievements.sql`: recupera perfiles, asegura Gero admin y repara Logros.
 - `supabase/migrate-local-data.sql`: plantilla para importar el JSON de `localStorage`.
 - `.env.example`: variables de entorno necesarias.
 - `vercel.json`: fallback de rutas para Vercel.

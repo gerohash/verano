@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { ArchiveCard } from '../components/archive/ArchiveCard'
+import { ArchivePreviewModal } from '../components/archive/ArchivePreviewModal'
 import { ArchiveUploadModal } from '../components/archive/ArchiveUploadModal'
 import { PageHeader } from '../components/layout/PageHeader'
 import { useArchive } from '../context/ArchiveContext'
@@ -37,6 +38,7 @@ export default function ArchivePage() {
   const [filter, setFilter] = useState<ArchiveFilter>('Todas')
   const [sort, setSort] = useState<ArchiveSort>('recent')
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [previewItem, setPreviewItem] = useState<ArchiveItem | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
   const visibleItems = useMemo(() => {
@@ -72,7 +74,8 @@ export default function ArchivePage() {
   async function handleDownload(item: ArchiveItem, authorName: string) {
     if (item.storagePath) {
       const signed =
-        (await createSignedDownloadUrl(item.storagePath)) ?? item.publicUrl
+        (await createSignedDownloadUrl(item.storagePath, item.fileName)) ??
+        item.publicUrl
 
       if (!signed) {
         setToast('No pudimos generar el enlace de descarga.')
@@ -213,7 +216,7 @@ export default function ArchivePage() {
               key={item.id}
               item={item}
               author={getUser(item.authorId)}
-              onDownload={handleDownload}
+              onOpen={setPreviewItem}
             />
           ))}
         </div>
@@ -255,6 +258,13 @@ export default function ArchivePage() {
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         onSubmit={handleSubmit}
+      />
+
+      <ArchivePreviewModal
+        item={previewItem}
+        author={previewItem ? getUser(previewItem.authorId) : undefined}
+        onClose={() => setPreviewItem(null)}
+        onDownload={handleDownload}
       />
 
       {toast && (

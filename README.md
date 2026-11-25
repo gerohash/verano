@@ -2,101 +2,45 @@
 
 Aplicación web privada del **Summer Project 2026–2027**, la temporada de 85 días de Gero, Tomi, Nico y Mateo (15 de diciembre de 2026 → 8 de marzo de 2027).
 
-## Paso 1 · Base de la temporada
+La app corre con **Vite + React + TypeScript + Tailwind** y usa **Supabase** como fuente de verdad para autenticación, misiones, logros, archivo multimedia y rankings.
 
-- Login con selector de los 4 perfiles y contraseñas temporales individuales:
-  - **Gero:** `gero123`
-  - **Tomi:** `tomi123`
-  - **Nico:** `nico123`
-  - **Mateo:** `mateo123`
-- Layout general con sidebar fija, navegación y widget de días restantes.
-- Dashboard de Inicio replicando la identidad visual del proyecto, con banner `banner-mono.jpg` y la frase en cursiva.
-- Roles preparados: **Gero es el único administrador** (`role: 'admin'`).
-- Datos centralizados en `src/data` y cliente de Supabase preparado.
+## Estado actual
 
-## Paso 2 · Misiones y panel de administrador
+- **Login real con Supabase Auth.** Cada integrante entra con su email y contraseña. Por defecto los emails son `gero@verano.local`, `tomi@verano.local`, `nico@verano.local` y `mateo@verano.local`; se pueden cambiar con `VITE_AUTH_EMAIL_GERO`, `VITE_AUTH_EMAIL_TOMI`, `VITE_AUTH_EMAIL_NICO` y `VITE_AUTH_EMAIL_MATEO`.
+- **Gero es el único administrador.** Su perfil debe tener `public.profiles.role = 'admin'`. `AdminOnly` oculta los controles de edición en la interfaz y las políticas RLS/RPC los validan en Supabase.
+- **Sin `localStorage` para los datos de la app.** Los datos existentes se pueden importar una vez con `supabase/migrate-local-data.sql`.
+- **Puntos y XP se leen de `public.user_progress`.** Esa vista deriva el progreso de las misiones completadas y de los logros obtenidos; no se guardan totales manuales en `profiles`.
 
-- Pantalla `/misiones` para los cuatro usuarios, con portada, categoría, tipo, estado, alcance individual/grupal, descripción, progreso y recompensas.
-- Filtros por **Todo, Cultura, Deportes, Dinero, Aventuras y Grupales**, con contadores dinámicos por estado.
-- CRUD reservado a Gero mediante `AdminOnly`:
-  - Botón **Añadir misión** y modal con tipo, categoría, switch de misión grupal, nombre, descripción, puntos, XP y portada.
-  - Menú **⋮** en cada tarjeta para editar o eliminar, con confirmación antes de borrar.
-- Portada simulada: la imagen se recorta al centro y se convierte a **800×450 px** antes de guardarse. El texto “Recomendado: 800x450px” está visible en el modal.
-- Las misiones se guardan en `localStorage` bajo `verano.missions.v1`, así que los cambios sobreviven a recargas. Para vaciar la colección, ejecutá `localStorage.removeItem('verano.missions.v1')` y recargá.
-- La temporada arranca **sin misiones**: Gero crea las suyas desde el panel.
-- El estado es **independiente por usuario**. Cada misión guarda `userStates` y cada integrante ve su propio **Disponible / En proceso / Completada**.
-- **Excepción grupal:** si una misión con `isGroup` la completa Gero (admin), queda completada para todos. Si la completa un miembro, solo cuenta para ese miembro.
-- La misión activa del dashboard sale del estado del usuario logueado.
+## Funcionalidades
 
-> Las restricciones de administrador son de interfaz por ahora. La seguridad real (RLS) llega con Supabase.
+### Misiones
 
-## Paso 3 · Rankings, Logros y Perfil
+- Pantalla `/misiones` para los cuatro integrantes, con filtros por categoría y estado.
+- Gero puede crear, editar y eliminar misiones, incluyendo portada en Supabase Storage.
+- Cada integrante tiene su propio estado: **Disponible → En proceso → Completada**.
+- Las misiones se inician y completan con las RPC `start_mission` y `complete_mission`.
+- **Excepción grupal:** si Gero completa una misión grupal, queda completada para todos, pero los puntos y la XP se acreditan solo a Gero.
 
-- **`/rankings`** con pestañas **Individual** y **Grupal**.
-  - Individual: los cuatro integrantes ordenados por puntos y luego por XP, con posición, avatar, nivel, XP total y puntos totales. La fila de la sesión activa se resalta con `#1e293b`.
-  - Grupal: tarjetas de estadísticas colectivas, puntos sumados de todos los integrantes y barra de progreso general de la temporada.
-- **`/logros`** con contador global y colección personal de insignias hexagonales.
-  - La colección arranca **vacía**: Gero crea los logros de la temporada.
-  - Los logros conseguidos se muestran con su color y brillo; los pendientes, en gris, con candado.
-  - Solo Gero ve el botón dorado **Añadir logro** y el menú **⋮** para asignar, editar o eliminar.
-  - El modal de creación permite nombre, descripción, recompensa en XP y puntos, tipo (Normal / Oro / Secreto), color de brillo, icono/imagen y el selector **“Se desbloquea cuando…”**.
-  - Criterios automáticos disponibles: primera misión, primera misión grupal, 5/10/25 misiones, 100/250/500 puntos y niveles 2 a 6. El criterio **Manual** queda para que Gero lo asigne desde el panel.
-  - **Asignar logro:** Gero elige un integrante y el logro queda conseguido en su perfil. Sus puntos y XP se suman al destinatario mediante el cálculo derivado y se dispara la notificación **¡LOGRO CONSEGUIDO!** con el nombre del integrante y la recompensa.
-  - Los logros automáticos se evalúan al completar una misión, quedan registrados en `earnedBy` del usuario que cumple el requisito y también disparan el toast.
-  - Las insignias se guardan en `localStorage` bajo `verano.achievements.v1`. Para vaciar la colección, ejecutá `localStorage.removeItem('verano.achievements.v1')` y recargá.
-- **`/perfil`** con avatar grande, nivel, barra de XP, puntos y logros obtenidos.
-  - Todos arrancan en **nivel 1 · Mono · 0 XP y 0 puntos**. La vitrina, los récords y el mapa de calor muestran el estado vacío hasta que haya actividad.
-  - El mapa de calor sigue la actividad de los **85 días** de la temporada; el seed `0` representa un perfil limpio.
+### Logros
 
-## Paso 4 · Archivo multimedia
+- Pantalla `/logros` con la colección personal y el catálogo de la temporada.
+- Gero puede crear, editar y eliminar logros, y asignarlos manualmente desde el menú **⋮**.
+- Los logros automáticos se evalúan al completar una misión y también al abrir `/logros`, para desbloquear los que ya cumplen su requisito.
+- La asignación manual usa la RPC `award_achievement`; los desbloqueos automáticos insertan el premio del propio usuario.
+- Al obtener un logro, sus puntos y su XP se reflejan en `user_progress`, en el perfil y en `/rankings` en tiempo real.
 
-- **`/archivo`** es el banco de recuerdos compartido: fotos y videos para revivir la temporada y armar el documental.
-- Todos los integrantes pueden subir material con el botón dorado **+ Subir Archivo**.
-- La galería tiene filtros por **Todas, Aventuras, Deportes, Cocina, Joda, Viaje y Otro**, y orden por **Más recientes primero / Más antiguos primero**.
-- Cada tarjeta muestra el nombre personalizado, la categoría, el tipo (**Foto** o **Video**), la fecha de subida, el autor y un botón de descarga.
-- El modal de subida incluye:
-  - Selector de archivo simulado (arrastrar o elegir).
-  - Radios para **Video** o **Foto**.
-  - Nombre libre para mostrar en la galería.
-  - Selector de categoría.
-- El archivo arranca **vacío**, listo para el primer recuerdo. Los aportes al Archivo del perfil y el contador del ranking grupal se actualizan con la misma fuente.
-- Los metadatos se guardan en `localStorage` bajo `verano.archive.v1`. Para vaciar el archivo, ejecutá `localStorage.removeItem('verano.archive.v1')` y recargá.
-- La subida y la descarga son simuladas por ahora: se guardan los metadatos, no el contenido del archivo. El archivo real se sumará con el storage de Supabase.
+### Archivo
 
-## Paso 5 · Flujo de misiones y recompensas
+- Pantalla `/archivo` con filtros por categoría, orden y descarga.
+- Todos los integrantes pueden subir fotos o videos reales al bucket privado `archive`.
+- La app valida el tipo MIME, guarda la ruta en `archive_items` y genera URLs firmadas para visualizar y descargar.
+- La descarga usa una URL firmada con `Content-Disposition` para bajar el archivo con su nombre original.
 
-- Una misión **Disponible** muestra el botón **Empezarla**.
-- Al tocarlo se abre el modal **¿Quieres empezar esta aventura?** con las acciones **Sí** y **En otro momento**.
-- Al confirmar, la misión pasa a **En proceso** y el botón cambia a **Finalizar misión**.
-- Al finalizar:
-  - Se dispara un estallido de partículas doradas y un anillo de celebración hechos con CSS/Tailwind.
-  - La tarjeta queda marcada como **Completada** con la fecha para ese usuario.
-  - Los puntos y la XP se acreditan **solo al usuario que completa la misión** y se ven al instante en la barra superior, en `/perfil` y en `/rankings`.
-  - Aparece el toast global **¡MISIÓN COMPLETADA!** con el nombre, los puntos y la XP obtenidos.
-- **Cálculo dinámico del progreso:** los puntos y la XP de cada integrante se derivan siempre de las fuentes de verdad, no de un acumulador manual:
-  - `Puntos totales = puntos de misiones completadas + puntos de logros obtenidos`.
-  - `XP total = XP de misiones completadas + XP de logros obtenidos`.
-  - Una misión grupal completada por Gero queda **Completada** para todos, pero sus puntos y XP se acreditan solo a Gero. Si otro integrante la había completado antes, conserva su propia recompensa.
-  - El progreso se recalcula al completar, editar o eliminar una misión, y al asignar, editar o eliminar un logro.
-- `verano.progress.v1` guarda `{ [userId]: { points, xpTotal } }` como **caché derivado para inspección local**; no se usa como fuente de verdad. La fuente de verdad son `verano.missions.v1` y `verano.achievements.v1`, y el caché se reconstruye automáticamente al cargar y ante cada cambio.
-- **Escala de niveles:** Nivel 1 `0 XP` **Mono** · Nivel 2 `300 XP` **Aprendiz** · Nivel 3 `800 XP` **Culto** · Nivel 4 `1500 XP` **Genio!** · Nivel 5 `2500 XP` **Prime** · Nivel 6 `4000 XP` **Líder**. En el nivel máximo la barra queda al 100% y no hay siguiente nivel.
-- Los logros usan el mismo sistema de toast: **¡LOGRO CONSEGUIDO!** con su icono, puntos y XP. Se pueden desbloquear automáticamente o asignar a mano desde el panel de Gero.
-- Para reiniciar el avance de todos, eliminá las misiones y los logros (`verano.missions.v1` y `verano.achievements.v1`) y recargá; el caché de progreso se recalcula solo. Borrar únicamente `verano.progress.v1` no alcanza porque se vuelve a derivar de las misiones y logros.
+### Rankings y perfil
 
-## Estado inicial limpio
-
-La primera carga de esta versión ejecuta dos migraciones únicas:
-
-- `verano.cleanStart.v1`: elimina los datos demo anteriores de sesión, misiones, logros, archivo y progreso.
-- `verano.individualMode.v1`: vuelve a limpiar sesión, misiones, logros y progreso para arrancar la competencia 100% individual con la nueva escala de niveles.
-
-Después de esa limpieza, todo lo nuevo vuelve a persistir normalmente.
-
-- Los cuatro perfiles: **nivel 1 · Mono · 0 XP · 0 puntos · 0 logros**.
-- `/archivo`: **0 recuerdos**.
-- `/logros`: catálogo vacío, **0 conseguidos**.
-- `/misiones`: colección vacía, **0 completadas**.
-- Dashboard y rankings: sin medallas, sin actividad y con progreso en 0.
+- `/rankings` con pestañas **Individual** y **Grupal**.
+- `/perfil` muestra nivel, barra de XP, puntos y logros obtenidos.
+- La escala de niveles es: Nivel 1 `0 XP` **Mono** · Nivel 2 `300 XP` **Aprendiz** · Nivel 3 `800 XP` **Culto** · Nivel 4 `1500 XP` **Genio!** · Nivel 5 `2500 XP` **Prime** · Nivel 6 `4000 XP` **Líder**.
 
 ## Arrancar
 
@@ -107,34 +51,66 @@ npm run dev
 
 Abre `http://localhost:5173`.
 
-> Entrá como **Gero** con `gero123` para probar el panel de administrador, crear misiones y asignar logros. Las otras claves temporales son `tomi123`, `nico123` y `mateo123`.
+Comandos útiles:
 
-## Banner
+```bash
+npm run typecheck   # TypeScript sin emitir
+npm run build       # build de producción
+npm run preview     # servir el build
+```
 
-El hero y el fondo del login usan `public/banner-mono.jpg`. Como la imagen del chat no llega al proyecto como archivo, quedó un placeholder de textura gris: reemplazá ese archivo por la foto real del mono (mismo nombre) y toda la pantalla se actualiza sola.
+## Configurar Supabase
 
-## Avatares
+1. Copiá `.env.example` a `.env.local` y completá:
 
-Los cuatro perfiles ya buscan las fotos en la raíz de `public/`:
+```env
+VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
+VITE_SUPABASE_ANON_KEY=tu_publishable_o_anon_key
+VITE_AUTH_EMAIL_DOMAIN=verano.local
+```
 
-- `public/gero.jpg`
-- `public/tomi.jpg`
-- `public/nico.jpg`
-- `public/mateo.jpg`
+2. En el **SQL Editor** de Supabase ejecutá completo:
 
-Hay placeholders JPG generados para cada integrante. Reemplazá esos archivos por las fotos reales manteniendo el mismo nombre y las mismas rutas (`avatarUrl` en `src/data/users.ts`); no hace falta tocar código. Si alguna imagen falta, el componente cae automáticamente a las iniciales.
+```text
+supabase/schema.sql
+```
 
-## Temporada
+3. Si los cuatro usuarios de Auth ya existían antes del esquema, ejecutá también:
 
-`src/lib/season.ts` calcula estado y días con las fechas reales del proyecto. Mientras la temporada no arranca muestra “por comenzar” y 85 días; desde el 15/12 pasa a “en curso” y descuenta los días hasta el 8/3.
+```text
+supabase/repair-achievements.sql
+```
+
+Ese script recupera perfiles faltantes, asegura que Gero sea admin y repara RLS/RPC de Logros.
+
+4. En **Authentication > Users** creá o confirmá los cuatro usuarios. Para cada uno, la metadata recomendada es:
+
+```json
+{ "slug": "gero", "name": "Gero", "role": "admin" }
+```
+
+Para Tomi, Nico y Mateo usá `"role": "member"`.
+
+5. Desactivá **Allow new users to sign up** después de crear las cuentas.
+
+6. Verificá los perfiles:
+
+```sql
+select slug, name, role
+from public.profiles
+order by slug;
+-- gero | Gero | admin
+```
+
+La guía completa de despliegue, Storage, Realtime y problemas frecuentes está en [`DEPLOYMENT.md`](./DEPLOYMENT.md).
 
 ## Estructura
 
-```
+```text
 src/
   components/
     achievements/  insignias, tarjetas, menú y modales de logros
-    archive/      tarjetas, metadatos visuales y modal del Archivo
+    archive/       tarjetas, metadatos visuales y modal del Archivo
     dashboard/     tarjetas del Inicio
     layout/        sidebar, topbar, cabecera de sección y layout general
     missions/      tarjetas, portada, menú y modales de misiones
@@ -142,40 +118,28 @@ src/
     rankings/      rankings individual y grupal
     ui/            avatar, progress, status pill, modal base, etc.
   config/          navegación
-  context/         sesión, roles, misiones, logros, archivo y notificaciones
+  context/         Auth, misiones, logros, archivo y notificaciones
   data/            usuarios, misiones, logros, rankings, perfiles y archivo
-  lib/             fechas, imágenes, cn, limpieza inicial y cliente Supabase
+  lib/             fechas, imágenes, Supabase, Storage y utilidades
   pages/           Login, Dashboard, Misiones, Rankings, Logros, Perfil y Archivo
+supabase/
+  schema.sql                  tablas, RLS, RPCs, Storage y Realtime
+  repair-achievements.sql     reparación de perfiles y Logros
+  migrate-local-data.sql      importación opcional de datos locales
 ```
 
-## Próximos pasos
+## Datos y Realtime
 
-1. **Supabase**: auth real, tablas `profiles`, `missions`, `mission_states`, `progress`, `achievements`, `archive` y storage para fotos/videos.
-2. Migrar el progreso local por usuario y los rankings globales a las tablas de Supabase.
-3. Reemplazar la subida simulada del Archivo por archivos reales en Supabase Storage.
-
-La guía completa, el esquema SQL y los pasos de deploy están en
-[`DEPLOYMENT.md`](./DEPLOYMENT.md).
-
-## Supabase
-
-Copiá `.env.example` a `.env.local` y completá:
-
-```
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
-```
-
-Mientras estén vacías, la app sigue funcionando con los datos locales.
+- La vista `public.user_progress` calcula puntos y XP a partir de `mission_states` y `achievement_awards`.
+- Los canales de Realtime son `verano-progress`, `verano-missions`, `verano-achievements` y `verano-archive`.
+- El bucket `archive` es privado. Las rutas usan `${profileId}/archive/...`, `${profileId}/missions/...` y `${profileId}/achievements/...`.
+- Las imágenes de logros y las portadas de misiones se suben a Storage; las URLs firmadas se generan al leer.
 
 ## Producción
 
 - Esquema completo: [`supabase/schema.sql`](./supabase/schema.sql).
-- Migración de datos locales: [`supabase/migrate-local-data.sql`](./supabase/migrate-local-data.sql).
+- Reparación de Logros: [`supabase/repair-achievements.sql`](./supabase/repair-achievements.sql).
+- Migración opcional de datos locales: [`supabase/migrate-local-data.sql`](./supabase/migrate-local-data.sql).
 - Guía de Supabase + Vercel/Netlify: [`DEPLOYMENT.md`](./DEPLOYMENT.md).
 - Configuración de rutas SPA: `vercel.json`, `netlify.toml` y `public/_redirects`.
 - Variables de entorno de ejemplo: `.env.example`.
-
-> La app actual sigue siendo local. El deploy público comparte la interfaz, pero
-> los datos recién se sincronizan entre teléfonos después de completar la capa
-> Supabase descrita en `DEPLOYMENT.md`.

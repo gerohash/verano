@@ -1,0 +1,158 @@
+import { AlertCircle, Camera, Download, Film, X } from 'lucide-react'
+import {
+  formatArchiveFullDate,
+  formatFileSize,
+  type ArchiveItem,
+} from '../../data/archive'
+import type { User } from '../../data/users'
+import { Avatar } from '../ui/Avatar'
+import { ModalShell } from '../ui/ModalShell'
+import { ARCHIVE_CATEGORY_VISUALS } from './archiveMeta'
+
+interface ArchivePreviewModalProps {
+  item: ArchiveItem | null
+  author: User | undefined
+  onClose: () => void
+  onDownload: (item: ArchiveItem, authorName: string) => void
+}
+
+export function ArchivePreviewModal({
+  item,
+  author,
+  onClose,
+  onDownload,
+}: ArchivePreviewModalProps) {
+  if (!item) return null
+
+  const category = ARCHIVE_CATEGORY_VISUALS[item.category]
+  const CategoryIcon = category.icon
+  const isVideo = item.type === 'Video' || item.mimeType.startsWith('video/')
+  const TypeIcon = isVideo ? Film : Camera
+  const extension = item.fileName.split('.').pop()?.toUpperCase() ?? item.type
+  const authorName = author?.name ?? 'Alguien'
+
+  return (
+    <ModalShell
+      open
+      onClose={onClose}
+      labelledBy="archive-preview-title"
+      className="max-w-5xl overflow-hidden"
+    >
+      <div className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-h-[calc(100dvh-3rem)]">
+        <header className="flex items-start justify-between gap-3 border-b border-line/70 px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <p className="eyebrow text-gold/80">Recuerdo del verano</p>
+            <h2
+              id="archive-preview-title"
+              className="mt-1 line-clamp-2 text-[18px] font-semibold leading-tight tracking-[-0.015em] text-white sm:text-[20px]"
+            >
+              {item.title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar visor"
+            className="icon-btn -mr-1 -mt-1 shrink-0"
+            autoFocus
+          >
+            <X size={18} />
+          </button>
+        </header>
+
+        <div className="flex min-h-[220px] items-center justify-center bg-[#070b12] px-2 py-3 sm:px-4 sm:py-5">
+          {item.publicUrl ? (
+            isVideo ? (
+              <video
+                key={item.id}
+                src={item.publicUrl}
+                controls
+                playsInline
+                autoPlay
+                controlsList="nodownload"
+                className="mx-auto max-h-[80vh] w-full max-w-4xl rounded-lg bg-black object-contain"
+              >
+                Tu navegador no puede reproducir este video.
+              </video>
+            ) : (
+              <img
+                key={item.id}
+                src={item.publicUrl}
+                alt={item.title}
+                className="mx-auto max-h-[80vh] w-auto max-w-full rounded-lg object-contain"
+              />
+            )
+          ) : (
+            <div className="flex max-w-sm flex-col items-center px-5 py-10 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-[#111622] text-muted">
+                <AlertCircle size={20} strokeWidth={1.6} />
+              </span>
+              <p className="mt-3 text-[13px] font-medium text-white">
+                No pudimos cargar el archivo
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                El recuerdo puede tener solo metadatos o el enlace firmado puede
+                haber vencido. Probá descargarlo desde el botón de abajo.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-4 border-t border-line/70 px-4 py-4 sm:px-6 sm:py-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em]"
+              style={{
+                color: category.tone,
+                borderColor: `${category.tone}30`,
+                backgroundColor: `${category.tone}0d`,
+              }}
+            >
+              <CategoryIcon size={10} strokeWidth={1.9} />
+              {item.category}
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-[#111622] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em] text-fog">
+              <TypeIcon size={10} strokeWidth={1.9} />
+              {item.type}
+            </span>
+            <span className="rounded-full border border-line bg-[#111622] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em] text-muted">
+              {extension}
+            </span>
+            <span className="rounded-full border border-line bg-[#111622] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em] text-muted">
+              {formatFileSize(item.fileSize)}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {author ? (
+                <Avatar user={author} size="xs" />
+              ) : (
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-line text-[10px] font-semibold text-muted">
+                  ?
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="text-[11px] leading-snug text-muted">
+                  Subido por <span className="text-fog">{authorName}</span>
+                </p>
+                <p className="mt-0.5 text-[10.5px] text-muted">
+                  {formatArchiveFullDate(item.createdAt)}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onDownload(item, authorName)}
+              className="btn-gold h-9 w-full shrink-0 px-3.5 text-[12px] sm:w-auto"
+            >
+              <Download size={14} strokeWidth={2} />
+              Descargar
+            </button>
+          </div>
+        </div>
+      </div>
+    </ModalShell>
+  )
+}

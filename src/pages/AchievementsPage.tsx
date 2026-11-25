@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Award, Crown, EyeOff, Lock, Plus, Sparkles, type LucideIcon } from 'lucide-react'
 import { AdminOnly } from '../components/AdminOnly'
 import { AchievementCard } from '../components/achievements/AchievementCard'
@@ -9,6 +9,7 @@ import { PageHeader } from '../components/layout/PageHeader'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { useAchievements } from '../context/AchievementsContext'
 import { useAuth } from '../context/AuthContext'
+import { useMissions } from '../context/MissionsContext'
 import {
   getEarnedAchievements,
   type Achievement,
@@ -36,18 +37,28 @@ function SummaryStat({ icon: Icon, label, value, tone = 'text-fog' }: SummarySta
 
 export default function AchievementsPage() {
   const { user } = useAuth()
+  const { missions } = useMissions()
   const {
     achievements,
+    loading,
+    error,
+    refreshAchievements,
     createAchievement,
     updateAchievement,
     deleteAchievement,
     awardAchievement,
+    evaluateAchievements,
   } = useAchievements()
   const [formOpen, setFormOpen] = useState(false)
   const [editingAchievement, setEditingAchievement] = useState<Achievement | null>(null)
   const [deletingAchievement, setDeletingAchievement] = useState<Achievement | null>(null)
   const [awardingAchievement, setAwardingAchievement] = useState<Achievement | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const autoEvalRunning = useRef(false)
+  const autoEvalKey = useRef('')
+  const userId = user?.id
+  const userPoints = user?.points ?? 0
+  const userTotalXp = user?.totalXp ?? 0
 
   const earned = user ? getEarnedAchievements(achievements, user.id) : []
   const earnedIds = new Set(earned.map((achievement) => achievement.id))
@@ -66,6 +77,66 @@ export default function AchievementsPage() {
     const timeout = window.setTimeout(() => setToast(null), 2800)
     return () => window.clearTimeout(timeout)
   }, [toast])
+
+  // Los logros automáticos también se revisan al abrir la pantalla, no solo al
+  // completar una misión. Así se desbloquean los que ya cumplen el requisito.
+  useEffect(() => {
+    if (!userId || autoEvalRunning.current) return
+
+    const pendingAutomatic = achievements.some(
+      (achievement) =>
+        achievement.criteria !== 'manual' &&
+        !achievement.earnedBy.includes(userId),
+    )
+    if (!pendingAutomatic) return
+
+    const completed = missions.filter((mission) => mission.status === 'done')
+    const groupMissions = completed.filter((mission) => mission.isGroup).length
+    const key = [
+      userId,
+      userPoints,
+      userTotalXp,
+      completed.length,
+      groupMissions,
+      achievements
+        .map(
+          (achievement) =>
+            `${achievement.id}:${achievement.criteria}:${
+              achievement.earnedBy.includes(userId) ? 1 : 0
+            }`,
+        )
+        .join(','),
+    ].join('|')
+
+    if (autoEvalKey.current === key) return
+    autoEvalKey.current = key
+    autoEvalRunning.current = true
+
+    void evaluateAchievements(userId, {
+      completedMissions: completed.length,
+      groupMissions,
+      points: userPoints,
+      totalXp: userTotalXp,
+    })
+      .catch((error) => {
+        autoEvalKey.current = ''
+        setToast(
+          error instanceof Error
+            ? error.message
+            : 'No pudimos desbloquear los logros automáticos.',
+        )
+      })
+      .finally(() => {
+        autoEvalRunning.current = false
+      })
+  }, [
+    achievements,
+    evaluateAchievements,
+    missions,
+    userId,
+    userPoints,
+    userTotalXp,
+  ])
 
   function openCreate() {
     setEditingAchievement(null)
@@ -88,9 +159,10 @@ export default function AchievementsPage() {
       }
       setFormOpen(false)
     } catch (error) {
-      setToast(
-        error instanceof Error ? error.message : 'No pudimos guardar el logro.',
-      )
+      // El modal muestra el error inline; así el usuario no pierde lo cargado.
+      throw error instanceof Error
+        ? error
+        : new Error('No pudimos guardar el logro.')
     }
   }
 
@@ -107,11 +179,14 @@ export default function AchievementsPage() {
     }
   }
 
-  async function handleAward(userId: string) {
+  async function handleAward(targetUserId: string) {
     if (!awardingAchievement) return
     try {
-      await awardAchievement(awardingAchievement.id, userId)
+      const awarded = await awardAchievement(awardingAchievement.id, targetUserId)
       setAwardingAchievement(null)
+      if (!awarded) {
+        setToast('Ese integrante ya tenía este logro.')
+      }
     } catch (error) {
       setToast(
         error instanceof Error ? error.message : 'No pudimos asignar el logro.',
@@ -137,6 +212,26 @@ export default function AchievementsPage() {
           </AdminOnly>
         }
       />
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 flex flex-col gap-3 rounded-xl border border-[#4a2a24] bg-[#2a1a17]/60 px-4 py-3 text-[11.5px] text-[#e2a297] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void refreshAchievements()}
+            className="shrink-0 rounded-lg border border-[#4a2a24] px-3 py-1.5 text-[11px] font-medium text-[#e2a297] transition hover:bg-[#3a2420]"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      {loading && achievements.length === 0 && !error && (
+        <p className="mt-5 text-[11px] text-muted">Cargando logros…</p>
+      )}
 
       <section className="card mt-6 p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">

@@ -737,3 +737,57 @@ grant select, insert, update, delete on public.achievement_awards to authenticat
 grant select, insert, update, delete on public.archive_items to authenticated;
 grant select, insert, update, delete on public.profiles to authenticated;
 grant select on public.levels to authenticated;
+
+-- ------------------------------------------------------------
+-- 16. Reparar perfiles de usuarios de Auth ya existentes
+--     Si los usuarios se crearon antes de ejecutar este esquema,
+--     el trigger no se disparó. Este bloque los recupera.
+-- ------------------------------------------------------------
+insert into public.profiles (id, slug, name, role, avatar_url, accent)
+select
+  u.id,
+  coalesce(
+    nullif(
+      regexp_replace(
+        lower(coalesce(u.raw_user_meta_data->>'slug', '')),
+        '[^a-z0-9-]',
+        '',
+        'g'
+      ),
+      ''
+    ),
+    nullif(
+      regexp_replace(
+        lower(split_part(coalesce(u.email, ''), '@', 1)),
+        '[^a-z0-9-]',
+        '',
+        'g'
+      ),
+      ''
+    ),
+    'user-' || left(u.id::text, 8)
+  ),
+  coalesce(
+    nullif(u.raw_user_meta_data->>'name', ''),
+    nullif(initcap(split_part(coalesce(u.email, ''), '@', 1)), ''),
+    'Integrante'
+  ),
+  case
+    when u.raw_user_meta_data->>'role' = 'admin' then 'admin'
+    else 'member'
+  end,
+  nullif(u.raw_user_meta_data->>'avatar_url', ''),
+  nullif(u.raw_user_meta_data->>'accent', '')
+from auth.users u
+left join public.profiles p on p.id = u.id
+where p.id is null
+on conflict do nothing;
+
+-- Gero es el único administrador del proyecto.
+update public.profiles
+set role = 'admin'
+where slug = 'gero'
+  and role <> 'admin';
+
+-- Fuerza a PostgREST a recargar el esquema después de crear las tablas.
+notify pgrst, 'reload schema';

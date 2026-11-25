@@ -66,7 +66,8 @@ export function AchievementCard({
         </div>
       )}
 
-      <div className="relative z-10 flex w-full items-start justify-between gap-2">
+      {/* z-30: el menú ⋮ debe quedar por encima del contenido de la tarjeta (z-10). */}
+      <div className="relative z-30 flex w-full items-start justify-between gap-2">
         <span
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9.5px] font-medium',

@@ -18,7 +18,7 @@ import {
   resolveMediaUrl,
   uploadMedia,
 } from '../lib/supabaseMedia'
-import { supabase } from '../lib/supabase'
+import { supabase, supabaseErrorMessage } from '../lib/supabase'
 import { useAuth } from './AuthContext'
 
 interface ArchiveRow {
@@ -78,7 +78,11 @@ async function fetchArchive(users: User[]): Promise<ArchiveItem[]> {
     .select('*')
     .order('created_at', { ascending: false })
 
-  if (error) throw new Error(error.message)
+  if (error) {
+    throw new Error(
+      supabaseErrorMessage(error, 'No pudimos cargar el Archivo desde Supabase.'),
+    )
+  }
 
   const rows = (data ?? []) as unknown as ArchiveRow[]
   return Promise.all(rows.map((row) => mapArchiveRow(row, users)))
@@ -160,14 +164,16 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
 
       if (error) {
         await supabase.storage.from('archive').remove([storagePath])
-        throw new Error(error.message)
+        throw new Error(
+          supabaseErrorMessage(error, 'No pudimos guardar el archivo en Supabase.'),
+        )
       }
 
       const created = await mapArchiveRow(
         data as unknown as ArchiveRow,
         users,
       )
-      await loadArchive()
+      await loadArchive().catch(() => undefined)
       return created
     },
     [loadArchive, user, users],

@@ -58,7 +58,7 @@ interface AchievementFormModalProps {
   open: boolean
   achievement: Achievement | null
   onClose: () => void
-  onSubmit: (draft: AchievementDraft) => void
+  onSubmit: (draft: AchievementDraft) => Promise<void> | void
 }
 
 export function AchievementFormModal({
@@ -79,6 +79,7 @@ export function AchievementFormModal({
   const [imageFile, setImageFile] = useState<File | undefined>(undefined)
   const [iconError, setIconError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -109,6 +110,7 @@ export function AchievementFormModal({
 
     setIconError(null)
     setFormError(null)
+    setSubmitting(false)
   }, [open, achievement])
 
   const isEditing = Boolean(achievement)
@@ -149,8 +151,9 @@ export function AchievementFormModal({
     }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
     setFormError(null)
 
     const cleanTitle = title.trim()
@@ -173,18 +176,27 @@ export function AchievementFormModal({
       return
     }
 
-    onSubmit({
-      title: cleanTitle,
-      description: cleanDescription,
-      xp: Math.round(numericXp),
-      points: Math.round(numericPoints),
-      type,
-      color,
-      icon,
-      criteria,
-      imageUrl,
-      imageFile,
-    })
+    setSubmitting(true)
+    try {
+      await onSubmit({
+        title: cleanTitle,
+        description: cleanDescription,
+        xp: Math.round(numericXp),
+        points: Math.round(numericPoints),
+        type,
+        color,
+        icon,
+        criteria,
+        imageUrl,
+        imageFile,
+      })
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : 'No pudimos guardar el logro.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -535,17 +547,26 @@ export function AchievementFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-line px-4 text-[12px] font-medium text-fog transition hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+              disabled={submitting}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-line px-4 text-[12px] font-medium text-fog transition hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancelar
             </button>
-            <button type="submit" className="btn-gold h-10 px-4">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-gold h-10 px-4 disabled:cursor-not-allowed disabled:opacity-50"
+            >
               {isEditing ? (
                 <Check size={15} strokeWidth={2} />
               ) : (
                 <Plus size={15} strokeWidth={2} />
               )}
-              {isEditing ? 'Guardar cambios' : 'Crear logro'}
+              {submitting
+                ? 'Guardando…'
+                : isEditing
+                  ? 'Guardar cambios'
+                  : 'Crear logro'}
             </button>
           </footer>
         </form>

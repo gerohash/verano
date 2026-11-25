@@ -90,12 +90,15 @@ export async function resolveMediaUrl(
 
 export async function createSignedDownloadUrl(
   storagePath: string | null | undefined,
+  fileName?: string,
 ): Promise<string | null> {
   if (!storagePath || !supabase) return null
 
   const { data, error } = await supabase.storage
     .from(BUCKET)
-    .createSignedUrl(storagePath, SIGNED_URL_TTL)
+    .createSignedUrl(storagePath, SIGNED_URL_TTL, {
+      download: fileName || true,
+    })
 
   if (error) return null
   return data.signedUrl

@@ -6,6 +6,7 @@ import { getNavItem } from '../../config/navigation'
 import { getSeasonInfo } from '../../lib/season'
 import { cn } from '../../lib/cn'
 import { Avatar } from '../ui/Avatar'
+import { LevelBadge } from '../ui/LevelBadge'
 
 function UserMenu() {
   const { user, logout, isAdmin } = useAuth()
@@ -25,7 +26,13 @@ function UserMenu() {
   if (!user) return null
 
   return (
-    <div ref={ref} className="relative ml-1">
+    <div ref={ref} className="relative ml-1 flex items-center gap-1.5">
+      <LevelBadge
+        level={user.level}
+        levelName={user.levelName}
+        size="sm"
+        tooltipAlign="end"
+      />
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -39,7 +46,16 @@ function UserMenu() {
       {open && (
         <div className="absolute right-0 z-50 mt-3 w-60 animate-soft-in overflow-hidden rounded-xl border border-line bg-[#0e1420] p-1.5 shadow-2xl">
           <div className="px-3 py-2.5">
-            <p className="text-[13px] font-semibold text-white">{user.name}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-[13px] font-semibold text-white">{user.name}</p>
+              <LevelBadge
+                level={user.level}
+                levelName={user.levelName}
+                size="sm"
+                showLabel
+                showTooltip={false}
+              />
+            </div>
             <p className="mt-1 flex items-center gap-1.5 text-[10.5px] text-muted">
               {isAdmin ? (
                 <>
