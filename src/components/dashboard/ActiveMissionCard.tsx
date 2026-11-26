@@ -1,15 +1,21 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Star, Zap } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { useMissions } from '../../context/MissionsContext'
 import { MissionGlyph } from '../missions/MissionGlyph'
 import { ProgressBar } from '../ui/ProgressBar'
 import { StatusPill } from '../ui/StatusPill'
 
 export function ActiveMissionCard() {
+  const { user } = useAuth()
   const { missions } = useMissions()
+  const profileId = user?.profileId?.trim() || null
+  const eligibleMissions = missions.filter(
+    (item) => !item.assignedTo || item.assignedTo === profileId,
+  )
   const mission =
-    missions.find((item) => item.status === 'progress') ??
-    missions.find((item) => item.status === 'available')
+    eligibleMissions.find((item) => item.status === 'progress') ??
+    eligibleMissions.find((item) => item.status === 'available')
 
   if (!mission) {
     return (

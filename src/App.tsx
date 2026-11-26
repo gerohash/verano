@@ -6,6 +6,7 @@ import { AchievementsProvider } from './context/AchievementsContext'
 import { ArchiveProvider } from './context/ArchiveContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { MissionsProvider } from './context/MissionsContext'
+import { ThemeProvider } from './context/ThemeContext'
 import { ToastProvider } from './context/ToastContext'
 import AchievementsPage from './pages/AchievementsPage'
 import ArchivePage from './pages/ArchivePage'
@@ -34,43 +35,45 @@ function LoginRoute() {
 
 export default function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <MissionsProvider>
-          <AchievementsProvider>
-            <ArchiveProvider>
-              <BrowserRouter>
-                <Routes>
-                  <Route path="/login" element={<LoginRoute />} />
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <MissionsProvider>
+            <AchievementsProvider>
+              <ArchiveProvider>
+                <BrowserRouter>
+                  <Routes>
+                    <Route path="/login" element={<LoginRoute />} />
 
-                  <Route element={<ProtectedRoute />}>
-                    <Route element={<AppLayout />}>
-                      <Route index element={<DashboardPage />} />
-                      <Route path="misiones" element={<MissionsPage />} />
-                      <Route path="rankings" element={<RankingsPage />} />
-                      <Route path="logros" element={<AchievementsPage />} />
-                      <Route path="perfil" element={<ProfilePage />} />
-                      <Route path="archivo" element={<ArchivePage />} />
-                      {NAV_ITEMS.filter(
-                        (item) =>
-                          !item.end && !IMPLEMENTED_PATHS.includes(item.path),
-                      ).map((item) => (
-                        <Route
-                          key={item.path}
-                          path={item.path.replace(/^\//, '')}
-                          element={<PlaceholderPage />}
-                        />
-                      ))}
+                    <Route element={<ProtectedRoute />}>
+                      <Route element={<AppLayout />}>
+                        <Route index element={<DashboardPage />} />
+                        <Route path="misiones" element={<MissionsPage />} />
+                        <Route path="rankings" element={<RankingsPage />} />
+                        <Route path="logros" element={<AchievementsPage />} />
+                        <Route path="perfil" element={<ProfilePage />} />
+                        <Route path="archivo" element={<ArchivePage />} />
+                        {NAV_ITEMS.filter(
+                          (item) =>
+                            !item.end && !IMPLEMENTED_PATHS.includes(item.path),
+                        ).map((item) => (
+                          <Route
+                            key={item.path}
+                            path={item.path.replace(/^\//, '')}
+                            element={<PlaceholderPage />}
+                          />
+                        ))}
+                      </Route>
                     </Route>
-                  </Route>
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </BrowserRouter>
-            </ArchiveProvider>
-          </AchievementsProvider>
-        </MissionsProvider>
-      </AuthProvider>
-    </ToastProvider>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </BrowserRouter>
+              </ArchiveProvider>
+            </AchievementsProvider>
+          </MissionsProvider>
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
   )
 }

@@ -37,8 +37,10 @@ export function StartMissionModal({
           </h2>
           <p className="mt-2 text-[12px] leading-relaxed text-muted">
             Vas a poner en marcha{' '}
-            <span className="font-medium text-white">“{mission.title}”</span>. Cuando la
-            termines, vas a sumar sus recompensas.
+            <span className="font-medium text-white">“{mission.title}”</span>.{' '}
+            {mission.requiresValidation
+              ? 'Cuando la termines, va a quedar pendiente de validación por otro integrante. La XP se acredita al aprobarla.'
+              : 'Cuando la termines, vas a sumar sus recompensas.'}
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-line/70 bg-[#0b101b]/70 px-3.5 py-2.5">

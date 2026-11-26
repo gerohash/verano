@@ -2,6 +2,15 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      try {
+        if (localStorage.getItem('verano-theme') === 'gta6') {
+          document.documentElement.dataset.theme = 'gta6'
+        }
+      } catch {
+        /* La preferencia se aplica igualmente cuando React se monta. */
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b0f19" />
     <meta

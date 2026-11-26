@@ -15,6 +15,8 @@ import {
   type MissionIcon,
   type MissionProgress,
   type MissionUserState,
+  type MissionValidationRequest,
+  type MissionValidationStatus,
   type MissionView,
 } from '../data/missions'
 import type { User } from '../data/users'
@@ -29,6 +31,7 @@ import { useAuth } from './AuthContext'
 interface MissionStateRow {
   user_id: string
   status: 'progress' | 'done'
+  validation_status: MissionValidationStatus | null
   completed_at: string | null
   completed_on: string | null
 }
@@ -46,6 +49,8 @@ interface MissionRow {
   icon: string
   progress: MissionProgress | null
   meta: string | null
+  assigned_to: string | null
+  requires_validation: boolean
   group_completed: boolean
   group_completed_at: string | null
   group_completed_on: string | null
@@ -66,6 +71,11 @@ interface MissionsContextValue {
   startMission: (id: string) => Promise<boolean>
   /** Marca una misión en proceso como completada para el usuario activo. */
   completeMission: (id: string) => Promise<MissionView | null>
+  /** Aprueba la entrega de otro integrante y acredita su XP. */
+  approveMission: (
+    id: string,
+    completerProfileId: string,
+  ) => Promise<MissionView | null>
 }
 
 function completionLabel(date = new Date()) {
@@ -106,18 +116,38 @@ async function mapMissionRow(
 ): Promise<Mission> {
   const rawStates = states ?? row.mission_states ?? []
   const userStates: Record<string, MissionUserState> = {}
+  const pendingValidations: MissionValidationRequest[] = []
 
   for (const state of rawStates) {
     if (state.status !== 'progress' && state.status !== 'done') continue
-    const slug = profileSlug(users, state.user_id) ?? state.user_id
+    const member = users.find((item) => item.profileId === state.user_id)
+    const slug = member?.id ?? state.user_id
+    const validationStatus: MissionValidationStatus =
+      state.validation_status === 'pending' ? 'pending' : 'approved'
+    const completedOn = completionLabelFromValue(
+      state.completed_on,
+      state.completed_at,
+    )
+
     userStates[slug] = {
       status: state.status,
-      completedOn: completionLabelFromValue(
-        state.completed_on,
-        state.completed_at,
-      ),
+      validationStatus,
+      completedOn,
+    }
+
+    if (state.status === 'done' && validationStatus === 'pending') {
+      pendingValidations.push({
+        profileId: state.user_id,
+        slug: member?.id,
+        name: member?.name ?? 'Un integrante',
+        completedOn,
+      })
     }
   }
+
+  const assignedMember = row.assigned_to
+    ? users.find((member) => member.profileId === row.assigned_to)
+    : undefined
 
   const rawCover = row.cover_url ?? undefined
   const coverPath = isStoragePath(rawCover) ? rawCover : undefined
@@ -132,6 +162,8 @@ async function mapMissionRow(
     isGroup: row.is_group,
     points: row.points,
     xp: row.xp,
+    assignedTo: row.assigned_to,
+    requiresValidation: row.requires_validation,
     icon: row.icon as MissionIcon,
     createdAt: row.created_at,
     coverUrl,
@@ -139,6 +171,9 @@ async function mapMissionRow(
     progress: row.progress ?? undefined,
     meta: row.meta ?? undefined,
     userStates,
+    pendingValidations,
+    assignedToName: assignedMember?.name,
+    assignedToSlug: assignedMember?.id,
     groupCompleted: row.group_completed,
     groupCompletedOn: completionLabelFromValue(
       row.group_completed_on,
@@ -241,6 +276,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
           is_group: draft.isGroup,
           points: draft.points,
           xp: draft.xp,
+          assigned_to: draft.assignedTo,
+          requires_validation: draft.requiresValidation,
           cover_url: coverValue,
           icon: iconForMission(draft),
           created_by: user.profileId,
@@ -266,6 +303,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       if (!supabase || !user) throw new Error('No hay una sesión activa.')
 
       const existing = storedMissions.find((mission) => mission.id === id)
+      const assignmentChanged =
+        existing !== undefined && existing.assignedTo !== draft.assignedTo
       let nextCover: string | null | undefined = undefined
 
       if (draft.coverFile) {
@@ -289,6 +328,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
         is_group: draft.isGroup,
         points: draft.points,
         xp: draft.xp,
+        assigned_to: draft.assignedTo,
+        requires_validation: draft.requiresValidation,
         cover_url: nextCover,
         icon:
           existing &&
@@ -307,6 +348,14 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
 
       const { error } = await supabase.from('missions').update(payload).eq('id', id)
       if (error) throw new Error(error.message)
+
+      if (assignmentChanged) {
+        const { error: resetError } = await supabase
+          .from('mission_states')
+          .delete()
+          .eq('mission_id', id)
+        if (resetError) throw new Error(resetError.message)
+      }
 
       await loadMissions()
       await refreshProgress()
@@ -359,6 +408,31 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     [loadMissions, refreshProgress, user],
   )
 
+  const approveMission = useCallback(
+    async (id: string, completerProfileId: string) => {
+      if (!supabase || !user) return null
+
+      const { error } = await supabase.rpc('approve_mission', {
+        p_mission_id: id,
+        p_user_id: completerProfileId,
+      })
+      if (error) {
+        if (error.code === 'PGRST202') {
+          throw new Error(
+            'Falta aplicar supabase/step6-mission-validation.sql en Supabase.',
+          )
+        }
+        throw new Error(error.message)
+      }
+
+      await refreshProgress()
+      const next = await loadMissions()
+      const mission = next.find((item) => item.id === id)
+      return mission ? resolveMissionForUser(mission, user.id) : null
+    },
+    [loadMissions, refreshProgress, user],
+  )
+
   const value = useMemo<MissionsContextValue>(
     () => ({
       allMissions: storedMissions,
@@ -368,6 +442,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       deleteMission,
       startMission,
       completeMission,
+      approveMission,
     }),
     [
       storedMissions,
@@ -377,6 +452,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       deleteMission,
       startMission,
       completeMission,
+      approveMission,
     ],
   )
 

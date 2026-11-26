@@ -5,6 +5,7 @@ import {
   ImagePlus,
   Layers,
   Plus,
+  ShieldCheck,
   Sparkles,
   Star,
   UsersRound,
@@ -19,8 +20,10 @@ import {
   type MissionType,
   type MissionView,
 } from '../../data/missions'
+import { useAuth } from '../../context/AuthContext'
 import { cn } from '../../lib/cn'
 import { prepareCover } from '../../lib/image'
+import { Avatar } from '../ui/Avatar'
 import { ModalShell } from '../ui/ModalShell'
 
 const TYPE_OPTIONS: Array<{
@@ -44,9 +47,12 @@ interface MissionFormModalProps {
 }
 
 export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFormModalProps) {
+  const { users } = useAuth()
   const [type, setType] = useState<MissionType>('Principal')
   const [category, setCategory] = useState<MissionCategory>('Cultura')
   const [isGroup, setIsGroup] = useState(false)
+  const [assignedTo, setAssignedTo] = useState<string | null>(null)
+  const [requiresValidation, setRequiresValidation] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [points, setPoints] = useState('25')
@@ -63,6 +69,8 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       setType(mission.type)
       setCategory(mission.category)
       setIsGroup(mission.isGroup)
+      setAssignedTo(mission.assignedTo)
+      setRequiresValidation(mission.requiresValidation)
       setTitle(mission.title)
       setDescription(mission.description)
       setPoints(String(mission.points))
@@ -73,6 +81,8 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       setType('Principal')
       setCategory('Cultura')
       setIsGroup(false)
+      setAssignedTo(null)
+      setRequiresValidation(false)
       setTitle('')
       setDescription('')
       setPoints('25')
@@ -86,6 +96,7 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
   }, [open, mission])
 
   const isEditing = Boolean(mission)
+  const assignableUsers = users.filter((member) => Boolean(member.profileId))
 
   async function onCoverSelected(file: File | undefined) {
     if (!file) return
@@ -133,6 +144,8 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       isGroup,
       points: Math.round(numericPoints),
       xp: Math.round(numericXp),
+      assignedTo,
+      requiresValidation,
       coverUrl,
       coverFile,
     })
@@ -243,6 +256,96 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
               </div>
             </section>
 
+            <section>
+              <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="eyebrow">Asignación</p>
+                <span className="text-[10px] text-muted">Global o exclusiva</span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  aria-pressed={!assignedTo}
+                  onClick={() => setAssignedTo(null)}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
+                    !assignedTo
+                      ? 'border-warmLine bg-warm'
+                      : 'border-line bg-[#0b101b] hover:border-[#2a3648]',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
+                      !assignedTo
+                        ? 'border-warmLine bg-[#332d1c] text-gold'
+                        : 'border-line bg-[#131a28] text-muted',
+                    )}
+                  >
+                    <UsersRound size={15} strokeWidth={1.8} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={cn(
+                        'block text-[12px] font-semibold',
+                        !assignedTo ? 'text-gold' : 'text-white',
+                      )}
+                    >
+                      Global (Todos)
+                    </span>
+                    <span className="mt-0.5 block text-[9.5px] text-muted">
+                      Visible para todo el grupo
+                    </span>
+                  </span>
+                  {!assignedTo && (
+                    <Check size={14} strokeWidth={2.4} className="shrink-0 text-gold" />
+                  )}
+                </button>
+
+                {assignableUsers.map((member) => {
+                  const active = assignedTo === member.profileId
+                  return (
+                    <button
+                      key={member.profileId}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setAssignedTo(member.profileId)
+                        setIsGroup(false)
+                      }}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
+                        active
+                          ? 'border-warmLine bg-warm'
+                          : 'border-line bg-[#0b101b] hover:border-[#2a3648]',
+                      )}
+                    >
+                      <Avatar user={member} size="xs" />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            'block truncate text-[12px] font-semibold',
+                            active ? 'text-gold' : 'text-white',
+                          )}
+                        >
+                          {member.name}
+                        </span>
+                        <span className="mt-0.5 block text-[9.5px] text-muted">
+                          Misión personal
+                        </span>
+                      </span>
+                      {active && (
+                        <Check size={14} strokeWidth={2.4} className="shrink-0 text-gold" />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-muted">
+                Las misiones personales solo las puede iniciar y finalizar su integrante.
+                Cambiar la asignación de una misión existente reinicia su progreso.
+              </p>
+            </section>
+
             <section className="flex items-center justify-between gap-4 rounded-xl border border-line bg-[#0b101b] px-4 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <UsersRound size={17} strokeWidth={1.7} className="shrink-0 text-gold" />
@@ -259,7 +362,11 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
                 role="switch"
                 aria-checked={isGroup}
                 aria-label="¿Es una misión grupal?"
-                onClick={() => setIsGroup((value) => !value)}
+                onClick={() => {
+                  const next = !isGroup
+                  setIsGroup(next)
+                  if (next) setAssignedTo(null)
+                }}
                 className={cn(
                   'relative h-6 w-11 shrink-0 rounded-full border transition',
                   isGroup ? 'border-gold/50 bg-gold' : 'border-line bg-[#1b2331]',
@@ -269,6 +376,38 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
                   className={cn(
                     'absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all',
                     isGroup ? 'left-[22px] bg-[#171208]' : 'left-1 bg-fog',
+                  )}
+                />
+              </button>
+            </section>
+
+            <section className="flex items-center justify-between gap-4 rounded-xl border border-line bg-[#0b101b] px-4 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <ShieldCheck size={17} strokeWidth={1.7} className="shrink-0 text-gold" />
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-medium text-white">
+                    Requiere validación de otro integrante
+                  </p>
+                  <p className="mt-0.5 text-[10.5px] text-muted">
+                    Al finalizarla queda pendiente y la XP se acredita cuando otro miembro la aprueba.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={requiresValidation}
+                aria-label="Requiere validación de otro integrante"
+                onClick={() => setRequiresValidation((value) => !value)}
+                className={cn(
+                  'relative h-6 w-11 shrink-0 rounded-full border transition',
+                  requiresValidation ? 'border-gold/50 bg-gold' : 'border-line bg-[#1b2331]',
+                )}
+              >
+                <span
+                  className={cn(
+                    'absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all',
+                    requiresValidation ? 'left-[22px] bg-[#171208]' : 'left-1 bg-fog',
                   )}
                 />
               </button>

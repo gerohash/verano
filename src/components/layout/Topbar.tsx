@@ -1,12 +1,84 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Bell, LogOut, Menu, ShieldCheck, Star, UserRound, Zap } from 'lucide-react'
+import {
+  Bell,
+  LogOut,
+  Menu,
+  Palette,
+  ShieldCheck,
+  Star,
+  UserRound,
+  Zap,
+} from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { useTheme } from '../../context/ThemeContext'
 import { getNavItem } from '../../config/navigation'
 import { getSeasonInfo } from '../../lib/season'
 import { cn } from '../../lib/cn'
 import { Avatar } from '../ui/Avatar'
 import { LevelBadge } from '../ui/LevelBadge'
+
+function ThemeToggle() {
+  const { theme, setTheme, toggleTheme } = useTheme()
+
+  return (
+    <>
+      <div
+        className="hidden items-center gap-0.5 rounded-full border border-line bg-white/[0.02] p-0.5 sm:flex"
+        role="group"
+        aria-label="Tema visual"
+      >
+        <button
+          type="button"
+          onClick={() => setTheme('classic')}
+          aria-pressed={theme === 'classic'}
+          className={cn(
+            'h-7 rounded-full px-2.5 text-[9.5px] font-medium transition duration-200',
+            theme === 'classic'
+              ? 'bg-warm text-gold'
+              : 'text-muted hover:text-white',
+          )}
+        >
+          Clásico
+        </button>
+        <button
+          type="button"
+          onClick={() => setTheme('gta6')}
+          aria-pressed={theme === 'gta6'}
+          className={cn(
+            'h-7 rounded-full px-2.5 text-[9.5px] font-medium transition duration-200',
+            theme === 'gta6'
+              ? 'bg-gradient-to-r from-[#ff2a85] via-[#9d4edd] to-[#fbbf24] text-white shadow-[0_0_16px_-6px_rgba(255,42,133,0.8)]'
+              : 'text-muted hover:text-white',
+          )}
+        >
+          GTA 6
+        </button>
+      </div>
+
+      <button
+        type="button"
+        onClick={toggleTheme}
+        className="icon-btn relative sm:hidden"
+        aria-label={
+          theme === 'gta6' ? 'Cambiar al tema clásico' : 'Activar el tema GTA 6'
+        }
+        title="Cambiar tema visual"
+      >
+        <Palette size={16} strokeWidth={1.8} />
+        <span
+          className={cn(
+            'absolute right-2 top-2 h-1 w-1 rounded-full',
+            theme === 'gta6'
+              ? 'bg-[#ff2a85] shadow-[0_0_6px_rgba(255,42,133,0.9)]'
+              : 'bg-gold',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+    </>
+  )
+}
 
 function UserMenu() {
   const { user, logout, isAdmin } = useAuth()
@@ -121,7 +193,7 @@ export function Topbar({ onMenu }: TopbarProps) {
         : 'bg-muted'
 
   return (
-    <header className="sticky top-0 z-30 bg-ink/95 backdrop-blur">
+    <header className="app-topbar sticky top-0 z-30 bg-ink/95 backdrop-blur">
       <div className="mx-auto flex h-[76px] w-full max-w-[1500px] items-center gap-3 px-5 sm:px-7 xl:px-9">
         <button
           type="button"
@@ -173,6 +245,8 @@ export function Topbar({ onMenu }: TopbarProps) {
               </span>
             </div>
           )}
+
+          <ThemeToggle />
 
           <button
             type="button"

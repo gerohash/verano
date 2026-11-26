@@ -67,7 +67,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grain relative min-h-screen overflow-hidden bg-ink">
+    <div className="login-shell grain relative min-h-screen overflow-hidden bg-ink">
       <img
         src="/banner-mono.jpg"
         alt=""
@@ -75,11 +75,11 @@ export default function LoginPage() {
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[32%_38%] opacity-[0.26] grayscale"
       />
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(75%_55%_at_12%_18%,rgba(61,53,32,0.55),transparent_62%)]"
+        className="login-glow pointer-events-none absolute inset-0 bg-[radial-gradient(75%_55%_at_12%_18%,rgba(61,53,32,0.55),transparent_62%)]"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(11,15,25,0.58)_0%,rgba(11,15,25,0.8)_46%,#0b0f19_80%)]"
+        className="login-fade pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(11,15,25,0.58)_0%,rgba(11,15,25,0.8)_46%,#0b0f19_80%)]"
         aria-hidden="true"
       />
 
@@ -95,7 +95,7 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <h1 className="mt-6 font-display text-[52px] leading-[1.02] tracking-[-0.01em] text-white xl:text-[58px]">
+            <h1 className="theme-title mt-6 font-display text-[52px] leading-[1.02] tracking-[-0.01em] text-white xl:text-[58px]">
               Un verano,
               <br />
               <span className="italic text-gold-soft">mil historias.</span>
@@ -128,7 +128,7 @@ export default function LoginPage() {
             <Brand />
           </div>
 
-          <div className="w-full rounded-2xl border border-line bg-[#0e1420]/90 p-6 shadow-[0_40px_120px_-50px_rgba(0,0,0,0.95)] backdrop-blur-xl sm:p-8">
+          <div className="login-card w-full rounded-2xl border border-line bg-[#0e1420]/90 p-6 shadow-[0_40px_120px_-50px_rgba(0,0,0,0.95)] backdrop-blur-xl sm:p-8">
             <div className="flex items-center justify-between gap-3">
               <p className="eyebrow">Acceso privado</p>
               <span className="rounded-full border border-line bg-white/[0.02] px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] text-muted">

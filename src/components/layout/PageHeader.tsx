@@ -18,12 +18,12 @@ export function PageHeader({
     <header className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
       <div>
         <div className="flex items-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-gold shadow-[0_0_10px_rgba(229,193,88,0.55)]" />
+          <span className="theme-dot h-1.5 w-1.5 rounded-full bg-gold shadow-[0_0_10px_rgba(229,193,88,0.55)]" />
           <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-gold/80">
             {eyebrow}
           </p>
         </div>
-        <h1 className="mt-3 text-[34px] font-semibold tracking-[-0.035em] text-white sm:text-[38px]">
+        <h1 className="theme-title mt-3 text-[34px] font-semibold tracking-[-0.035em] text-white sm:text-[38px]">
           {title}
         </h1>
         <p className="mt-2 max-w-xl text-[12.5px] leading-relaxed text-muted">{subtitle}</p>

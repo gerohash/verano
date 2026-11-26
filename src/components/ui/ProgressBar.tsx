@@ -12,7 +12,10 @@ export function ProgressBar({ value, tone = 'gold', className, label }: Progress
 
   return (
     <div
-      className={cn('h-1.5 w-full overflow-hidden rounded-full bg-[#1b2331]', className)}
+      className={cn(
+        'progressbar-track h-1.5 w-full overflow-hidden rounded-full bg-[#1b2331]',
+        className,
+      )}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
@@ -21,7 +24,7 @@ export function ProgressBar({ value, tone = 'gold', className, label }: Progress
     >
       <div
         className={cn(
-          'h-full rounded-full transition-[width] duration-700 ease-out',
+          'progressbar-fill h-full rounded-full transition-[width] duration-700 ease-out',
           tone === 'gold'
             ? 'bg-gradient-to-r from-[#c9a94e] to-gold'
             : 'bg-gradient-to-r from-[#5fbf9b] to-mint',

@@ -18,7 +18,7 @@ export function AppLayout() {
   }, [nav.label])
 
   return (
-    <div className="min-h-screen bg-ink">
+    <div className="app-shell min-h-screen bg-ink">
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
 
       <div className="lg:pl-[252px]">

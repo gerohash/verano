@@ -18,20 +18,21 @@ export function RingProgress({ percent, size = 104, stroke = 8 }: RingProgressPr
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#1e293b"
+          stroke="currentColor"
           strokeWidth={stroke}
+          className="text-line"
         />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#e5c158"
+          stroke="currentColor"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
-          className="transition-[stroke-dashoffset] duration-700 ease-out"
+          className="text-gold transition-[stroke-dashoffset] duration-700 ease-out"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">

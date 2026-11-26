@@ -5,6 +5,35 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --color-ink: 11 15 25;
+    --color-panel: 17 22 34;
+    --color-panel-soft: 13 18 32;
+    --color-line: 30 41 59;
+    --color-line-soft: 24 32 51;
+    --color-warm: 39 35 24;
+    --color-warm-line: 61 53 32;
+    --color-gold: 229 193 88;
+    --color-gold-soft: 242 220 152;
+    --color-gold-deep: 201 169 78;
+    --color-mint: 132 215 182;
+    --color-fog: 174 182 199;
+    --color-muted: 133 144 163;
+  }
+
+  :root[data-theme='gta6'] {
+    --color-ink: 8 4 18;
+    --color-panel: 21 9 36;
+    --color-panel-soft: 14 6 26;
+    --color-line: 67 27 92;
+    --color-line-soft: 43 17 63;
+    --color-warm: 43 14 48;
+    --color-warm-line: 114 38 104;
+    --color-gold: 255 42 133;
+    --color-gold-soft: 255 158 203;
+    --color-gold-deep: 157 78 221;
+    --color-mint: 255 183 94;
+    --color-fog: 240 228 255;
+    --color-muted: 174 153 198;
   }
 
   html,
@@ -15,16 +44,19 @@
 
   body {
     @apply bg-ink font-sans text-fog antialiased;
+    transition:
+      background-color 350ms ease,
+      color 350ms ease;
   }
 
   ::selection {
-    background: rgba(229, 193, 88, 0.28);
+    background: rgb(var(--color-gold) / 0.28);
     color: #ffffff;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #26303f transparent;
+    scrollbar-color: rgb(var(--color-line) / 0.9) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -33,7 +65,7 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background: #26303f;
+    background: rgb(var(--color-line) / 0.9);
     border-radius: 9999px;
   }
 
@@ -73,4 +105,140 @@
     opacity: 0.035;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   }
+}
+
+/* Tema GTA 6 · Vice City Night */
+[data-theme='gta6'] .app-shell {
+  background-color: #080412;
+  background-image:
+    radial-gradient(ellipse 70% 55% at 12% -8%, rgba(255, 42, 133, 0.2), transparent 60%),
+    radial-gradient(ellipse 65% 48% at 92% 10%, rgba(157, 78, 221, 0.22), transparent 62%),
+    linear-gradient(180deg, #12061f 0%, #080412 62%, #05020c 100%);
+  background-attachment: fixed;
+}
+
+[data-theme='gta6'] .login-shell {
+  background-color: #06030d;
+  background-image:
+    radial-gradient(ellipse 65% 55% at 8% 12%, rgba(255, 42, 133, 0.16), transparent 62%),
+    radial-gradient(ellipse 55% 55% at 82% 86%, rgba(157, 78, 221, 0.18), transparent 64%);
+}
+
+[data-theme='gta6'] .login-glow {
+  background: radial-gradient(75% 55% at 12% 18%, rgba(157, 78, 221, 0.5), transparent 62%);
+}
+
+[data-theme='gta6'] .login-fade {
+  background: linear-gradient(
+    90deg,
+    rgba(8, 4, 18, 0.58) 0%,
+    rgba(8, 4, 18, 0.8) 46%,
+    #06030d 80%
+  );
+}
+
+[data-theme='gta6'] .login-card {
+  background-color: rgba(18, 7, 32, 0.9);
+  border-color: rgba(157, 78, 221, 0.2);
+  box-shadow: 0 40px 120px -50px rgba(0, 0, 0, 0.95), 0 0 60px -38px rgba(255, 42, 133, 0.45);
+}
+
+[data-theme='gta6'] .app-sidebar {
+  background-color: #080412;
+  background-image: linear-gradient(180deg, rgba(24, 8, 40, 0.98), rgba(8, 4, 18, 0.99));
+  border-color: rgba(157, 78, 221, 0.18);
+}
+
+[data-theme='gta6'] .app-topbar {
+  background-color: rgba(8, 4, 18, 0.9);
+  border-bottom: 1px solid rgba(157, 78, 221, 0.14);
+  box-shadow: 0 1px 0 rgba(255, 42, 133, 0.04);
+}
+
+[data-theme='gta6'] .card {
+  background-image: linear-gradient(
+    155deg,
+    rgba(35, 12, 54, 0.94),
+    rgba(18, 7, 32, 0.97) 58%,
+    rgba(13, 5, 25, 0.99)
+  );
+  border-color: rgba(157, 78, 221, 0.2);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.03) inset,
+    0 28px 70px -52px rgba(0, 0, 0, 0.95),
+    0 0 48px -38px rgba(255, 42, 133, 0.45);
+}
+
+[data-theme='gta6'] .btn-gold {
+  background-image: linear-gradient(92deg, #ff2a85 0%, #9d4edd 52%, #fbbf24 100%);
+  background-size: 160% 100%;
+  background-position: 0% 50%;
+  color: #fff;
+  box-shadow:
+    0 14px 36px -22px rgba(255, 42, 133, 0.85),
+    0 0 28px -18px rgba(157, 78, 221, 0.9);
+  transition:
+    background-position 350ms ease,
+    filter 200ms ease,
+    box-shadow 200ms ease;
+}
+
+[data-theme='gta6'] .btn-gold:hover {
+  background-image: linear-gradient(92deg, #ff4d9b 0%, #b166f2 52%, #ffc857 100%);
+  background-position: 100% 50%;
+  filter: saturate(1.08);
+}
+
+[data-theme='gta6'] .btn-gold:focus-visible {
+  outline: 2px solid rgba(255, 42, 133, 0.65);
+  outline-offset: 2px;
+}
+
+[data-theme='gta6'] .progressbar-track {
+  background-color: rgba(157, 78, 221, 0.14);
+}
+
+[data-theme='gta6'] .progressbar-fill {
+  background-image: linear-gradient(90deg, #ff2a85 0%, #9d4edd 52%, #fbbf24 100%);
+}
+
+[data-theme='gta6'] .bg-warm {
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 42, 133, 0.12),
+    rgba(157, 78, 221, 0.16) 58%,
+    rgba(251, 191, 36, 0.08)
+  );
+}
+
+[data-theme='gta6'] .border-warmLine {
+  border-color: rgba(157, 78, 221, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(255, 42, 133, 0.06),
+    0 0 26px -14px rgba(255, 42, 133, 0.55);
+}
+
+[data-theme='gta6'] .theme-title {
+  background-image: linear-gradient(92deg, #ffd1e6 0%, #ffffff 32%, #e2c4ff 62%, #ffd08a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+
+[data-theme='gta6'] .theme-dot {
+  box-shadow: 0 0 12px rgba(255, 42, 133, 0.75);
+}
+
+[data-theme='gta6'] .hero-gta-tint {
+  opacity: 1;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 42, 133, 0.2),
+    transparent 42%,
+    rgba(157, 78, 221, 0.2) 70%,
+    rgba(251, 191, 36, 0.1)
+  );
+  mix-blend-mode: screen;
 }

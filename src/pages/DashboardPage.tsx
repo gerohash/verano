@@ -1,4 +1,5 @@
 import { ActiveMissionCard } from '../components/dashboard/ActiveMissionCard'
+import { ActivityFeed } from '../components/dashboard/ActivityFeed'
 import { GroupProgressCard } from '../components/dashboard/GroupProgressCard'
 import { HeroBanner } from '../components/dashboard/HeroBanner'
 import { PlayerCard } from '../components/dashboard/PlayerCard'
@@ -22,6 +23,8 @@ export default function DashboardPage() {
           <GroupProgressCard />
         </div>
       </div>
+
+      <ActivityFeed />
     </div>
   )
 }

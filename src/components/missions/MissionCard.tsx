@@ -1,14 +1,18 @@
 import {
+  BadgeCheck,
   CheckCircle2,
   Flag,
   Loader2,
+  Lock,
   Play,
+  ShieldCheck,
   Star,
   UserRound,
   UsersRound,
   Zap,
 } from 'lucide-react'
-import type { MissionView } from '../../data/missions'
+import { resolveMissionForUser, type MissionView } from '../../data/missions'
+import { useAuth } from '../../context/AuthContext'
 import { cn } from '../../lib/cn'
 import { AdminOnly } from '../AdminOnly'
 import { ProgressBar } from '../ui/ProgressBar'
@@ -23,7 +27,9 @@ interface MissionCardProps {
   onDelete: (mission: MissionView) => void
   onStart: (mission: MissionView) => void
   onFinish: (mission: MissionView) => void
+  onApprove: (mission: MissionView, completerProfileId: string) => void
   finishing: boolean
+  approvingKey: string | null
 }
 
 export function MissionCard({
@@ -32,19 +38,35 @@ export function MissionCard({
   onDelete,
   onStart,
   onFinish,
+  onApprove,
   finishing,
+  approvingKey,
 }: MissionCardProps) {
-  const percent = mission.progress
-    ? Math.round((mission.progress.current / mission.progress.total) * 100)
+  const { user } = useAuth()
+  const currentProfileId = user?.profileId ?? null
+  const isAssignedToMe = !mission.assignedTo || mission.assignedTo === currentProfileId
+  const isForeignPersonal = Boolean(mission.assignedTo) && !isAssignedToMe
+  const displayMission = isForeignPersonal
+    ? resolveMissionForUser(mission, mission.assignedToSlug)
+    : mission
+  const displayStatus = displayMission.status
+  const pendingForOthers = mission.pendingValidations.filter(
+    (validation) => validation.profileId !== currentProfileId,
+  )
+  const assignedName = mission.assignedToName ?? 'otro integrante'
+  const percent = displayMission.progress
+    ? Math.round((displayMission.progress.current / displayMission.progress.total) * 100)
     : 0
 
   return (
     <article
       className={cn(
         'group relative flex flex-col rounded-2xl border bg-panel shadow-card transition duration-200',
-        mission.status === 'done'
+        displayStatus === 'done'
           ? 'border-[#2a4030]/80 bg-[#0f1714]'
-          : 'border-line hover:border-[#2c3a4f]',
+          : displayStatus === 'pending'
+            ? 'border-[#4a3b1f]/90 bg-[#15130d]'
+            : 'border-line hover:border-[#2c3a4f]',
       )}
     >
       {/* Portada / placeholder oscuro */}
@@ -58,7 +80,14 @@ export function MissionCard({
         </span>
 
         <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
-          <StatusPill status={mission.status} />
+          {isForeignPersonal ? (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-[#161d2a] px-2.5 py-1 text-[10.5px] font-medium text-fog">
+              <Lock size={10} strokeWidth={2} />
+              Exclusiva
+            </span>
+          ) : (
+            <StatusPill status={displayStatus} />
+          )}
           <AdminOnly>
             <MissionMenu mission={mission} onEdit={onEdit} onDelete={onDelete} />
           </AdminOnly>
@@ -72,12 +101,18 @@ export function MissionCard({
           <span>{mission.type}</span>
 
           <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-line/80 bg-white/[0.02] px-2 py-0.5 text-[9px] font-medium normal-case tracking-normal text-fog">
-            {mission.isGroup ? (
+            {mission.assignedTo ? (
+              <UserRound size={10} strokeWidth={1.9} />
+            ) : mission.isGroup ? (
               <UsersRound size={10} strokeWidth={1.9} />
             ) : (
               <UserRound size={10} strokeWidth={1.9} />
             )}
-            {mission.isGroup ? 'Grupal' : 'Individual'}
+            {mission.assignedTo
+              ? `Para ${assignedName}`
+              : mission.isGroup
+                ? 'Grupal'
+                : 'Individual'}
           </span>
         </div>
 
@@ -88,14 +123,21 @@ export function MissionCard({
           {mission.description}
         </p>
 
+        {mission.requiresValidation && (
+          <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-gold/15 bg-gold/[0.04] px-2 py-1 text-[9px] font-medium text-gold/80">
+            <ShieldCheck size={10} strokeWidth={1.9} />
+            Requiere validación
+          </p>
+        )}
+
         <div className="mt-4 flex min-h-[42px] flex-col justify-end">
-          {mission.status === 'progress' ? (
-            mission.progress ? (
+          {displayStatus === 'progress' ? (
+            displayMission.progress ? (
               <>
                 <div className="flex items-center justify-between gap-3 text-[10.5px]">
                   <span className="truncate text-muted">
-                    {mission.progress.label ??
-                      `${mission.progress.current} de ${mission.progress.total} completados`}
+                    {displayMission.progress.label ??
+                      `${displayMission.progress.current} de ${displayMission.progress.total} completados`}
                   </span>
                   <span className="shrink-0 font-medium text-fog">{percent}%</span>
                 </div>
@@ -112,10 +154,19 @@ export function MissionCard({
                 En proceso · ¡A por ello!
               </div>
             )
-          ) : mission.status === 'done' ? (
+          ) : displayStatus === 'pending' ? (
+            <div className="flex items-center gap-1.5 text-[10.5px] font-medium text-gold">
+              <ShieldCheck size={12} strokeWidth={1.9} />
+              Pendiente de validación
+            </div>
+          ) : displayStatus === 'done' ? (
             <div className="flex items-center gap-1.5 text-[10.5px] text-muted">
               <CheckCircle2 size={12} strokeWidth={1.8} className="text-mint/80" />
-              Completada el {mission.completedOn ?? 'verano'}
+              Completada el {displayMission.completedOn ?? 'verano'}
+            </div>
+          ) : isForeignPersonal ? (
+            <div className="text-[10.5px] text-muted">
+              Disponible para {assignedName}
             </div>
           ) : (
             <div className="text-[10.5px] text-muted">
@@ -133,7 +184,45 @@ export function MissionCard({
           </span>
         </div>
 
-        {mission.status === 'available' && (
+        {pendingForOthers.length > 0 && (
+          <div className="mt-3 rounded-lg border border-[#4a3b1f] bg-[#1a160d]/80 px-3 py-2.5">
+            <p className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-gold/80">
+              <ShieldCheck size={11} strokeWidth={1.9} />
+              Validación pendiente
+            </p>
+            <div className="mt-2 space-y-2">
+              {pendingForOthers.map((validation) => {
+                const key = `${mission.id}:${validation.profileId}`
+                const isApproving = approvingKey === key
+                return (
+                  <div
+                    key={validation.profileId}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="min-w-0 truncate text-[10.5px] text-fog">
+                      {validation.name} espera aprobación
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onApprove(mission, validation.profileId)}
+                      disabled={Boolean(approvingKey)}
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-gold/30 bg-gold/[0.08] px-2 text-[9.5px] font-semibold text-gold transition hover:border-gold/50 hover:bg-gold/[0.14] disabled:cursor-wait disabled:opacity-60"
+                    >
+                      {isApproving ? (
+                        <Loader2 size={11} className="animate-spin" />
+                      ) : (
+                        <BadgeCheck size={11} strokeWidth={2} />
+                      )}
+                      {isApproving ? 'Aprobando…' : 'Aprobar'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {displayStatus === 'available' && isAssignedToMe && (
           <button
             type="button"
             onClick={() => onStart(mission)}
@@ -144,7 +233,15 @@ export function MissionCard({
           </button>
         )}
 
-        {mission.status === 'progress' && (
+        {(displayStatus === 'available' || displayStatus === 'progress') &&
+          !isAssignedToMe && (
+            <div className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-line/70 bg-white/[0.015] text-[11px] font-medium text-muted">
+              <Lock size={12} strokeWidth={1.9} />
+              Exclusiva de {assignedName}
+            </div>
+          )}
+
+        {displayStatus === 'progress' && isAssignedToMe && (
           <button
             type="button"
             onClick={() => onFinish(mission)}
@@ -159,6 +256,13 @@ export function MissionCard({
             )}
             {finishing ? 'Finalizando…' : 'Finalizar misión'}
           </button>
+        )}
+
+        {displayStatus === 'pending' && isAssignedToMe && (
+          <div className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#4a3b1f] bg-[#1a160d] text-[11px] font-medium text-gold/90">
+            <ShieldCheck size={13} strokeWidth={1.9} />
+            Esperando aprobación
+          </div>
         )}
       </div>
     </article>
