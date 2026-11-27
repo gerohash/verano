@@ -42,7 +42,7 @@ export function ModalShell({ open, onClose, labelledBy, children, className }: M
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-[#05080f]/80 p-3 backdrop-blur-sm sm:items-center sm:p-6"
+      className="fixed inset-0 z-[2000] flex items-start justify-center overflow-y-auto bg-[#05080f]/80 p-3 backdrop-blur-sm sm:items-center sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) closeRef.current()
       }}

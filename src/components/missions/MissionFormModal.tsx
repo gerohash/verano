@@ -4,6 +4,7 @@ import {
   Flag,
   ImagePlus,
   Layers,
+  MapPin,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -20,9 +21,16 @@ import {
   type MissionType,
   type MissionView,
 } from '../../data/missions'
+import {
+  defaultMapIconForCategory,
+  normalizeMapIcon,
+  type MapIconFile,
+} from '../../data/map'
 import { useAuth } from '../../context/AuthContext'
 import { cn } from '../../lib/cn'
 import { prepareCover } from '../../lib/image'
+import { MapIconPicker } from '../map/MapIconPicker'
+import { LocationPicker } from '../map/LocationPicker'
 import { Avatar } from '../ui/Avatar'
 import { ModalShell } from '../ui/ModalShell'
 
@@ -60,6 +68,12 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
   const [coverUrl, setCoverUrl] = useState<string | undefined>(undefined)
   const [coverFile, setCoverFile] = useState<File | undefined>(undefined)
   const [coverError, setCoverError] = useState<string | null>(null)
+  const [locationLat, setLocationLat] = useState<number | null>(null)
+  const [locationLng, setLocationLng] = useState<number | null>(null)
+  const [locationName, setLocationName] = useState('')
+  const [mapIcon, setMapIcon] = useState<MapIconFile>(
+    defaultMapIconForCategory('Cultura'),
+  )
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -77,6 +91,15 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       setXp(String(mission.xp))
       setCoverUrl(mission.coverUrl)
       setCoverFile(undefined)
+      setLocationLat(mission.locationLat)
+      setLocationLng(mission.locationLng)
+      setLocationName(mission.locationName)
+      setMapIcon(
+        normalizeMapIcon(
+          mission.mapIcon,
+          defaultMapIconForCategory(mission.category),
+        ),
+      )
     } else {
       setType('Principal')
       setCategory('Cultura')
@@ -89,6 +112,10 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       setXp('50')
       setCoverUrl(undefined)
       setCoverFile(undefined)
+      setLocationLat(null)
+      setLocationLng(null)
+      setLocationName('')
+      setMapIcon(defaultMapIconForCategory('Cultura'))
     }
 
     setCoverError(null)
@@ -116,6 +143,7 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
 
     const cleanTitle = title.trim()
     const cleanDescription = description.trim()
+    const cleanLocationName = locationName.trim()
     const numericPoints = Number(points)
     const numericXp = Number(xp)
 
@@ -135,6 +163,13 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       setFormError('La XP debe ser un número igual o mayor a 0.')
       return
     }
+    if (
+      (locationLat !== null || locationLng !== null) &&
+      !cleanLocationName
+    ) {
+      setFormError('Ponele un nombre al punto del mapa.')
+      return
+    }
 
     onSubmit({
       title: cleanTitle,
@@ -146,6 +181,10 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       xp: Math.round(numericXp),
       assignedTo,
       requiresValidation,
+      locationLat,
+      locationLng,
+      locationName: cleanLocationName,
+      mapIcon,
       coverUrl,
       coverFile,
     })
@@ -241,7 +280,12 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
                       key={option}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setCategory(option)}
+                      onClick={() => {
+                        if (option !== category) {
+                          setMapIcon(defaultMapIconForCategory(option))
+                        }
+                        setCategory(option)
+                      }}
                       className={cn(
                         'rounded-full border px-4 py-2 text-[12px] font-medium transition',
                         active
@@ -441,6 +485,72 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
                 placeholder="Contá en una línea de qué se trata."
                 className={cn(inputClass, 'h-auto min-h-[92px] resize-none py-3 leading-relaxed')}
               />
+            </section>
+
+            <section>
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="eyebrow flex items-center gap-1.5">
+                  <MapPin size={11} strokeWidth={2} className="text-gold" />
+                  Ubicación en el mapa
+                </p>
+                <span className="text-[10px] text-muted">
+                  {locationLat !== null && locationLng !== null
+                    ? 'Vinculada'
+                    : 'Opcional'}
+                </span>
+              </div>
+
+              <LocationPicker
+                lat={locationLat}
+                lng={locationLng}
+                icon={mapIcon}
+                onPick={(nextLat, nextLng) => {
+                  setLocationLat(nextLat)
+                  setLocationLng(nextLng)
+                }}
+                className="h-[220px]"
+              />
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <div>
+                  <label
+                    htmlFor="mission-location-name"
+                    className="mb-1.5 block text-[10.5px] text-muted"
+                  >
+                    Nombre del punto
+                  </label>
+                  <input
+                    id="mission-location-name"
+                    value={locationName}
+                    onChange={(event) => setLocationName(event.target.value)}
+                    maxLength={80}
+                    placeholder="Ej. Costanera de Cipolletti"
+                    className={inputClass}
+                  />
+                </div>
+                {locationLat !== null && locationLng !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocationLat(null)
+                      setLocationLng(null)
+                      setLocationName('')
+                    }}
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-line px-3 text-[10.5px] font-medium text-muted transition hover:border-[#4a2a24] hover:text-[#e2a297]"
+                  >
+                    Quitar ubicación
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-4">
+                <p className="eyebrow mb-2.5">Ícono en el mapa</p>
+                <MapIconPicker value={mapIcon} onChange={setMapIcon} />
+                <p className="mt-2 text-[10px] leading-relaxed text-muted">
+                  El ícono define el color y el filtro de la misión en el mapa.
+                  Las casas (6 y 7) también se pueden usar como punto especial.
+                </p>
+              </div>
             </section>
 
             <section>

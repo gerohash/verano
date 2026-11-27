@@ -21,6 +21,10 @@ import {
 } from '../data/missions'
 import type { User } from '../data/users'
 import {
+  defaultMapIconForCategory,
+  normalizeMapIcon,
+} from '../data/map'
+import {
   isStoragePath,
   resolveMediaUrl,
   uploadMedia,
@@ -51,6 +55,10 @@ interface MissionRow {
   meta: string | null
   assigned_to: string | null
   requires_validation: boolean
+  location_lat: number | null
+  location_lng: number | null
+  location_name: string | null
+  map_icon: string | null
   group_completed: boolean
   group_completed_at: string | null
   group_completed_on: string | null
@@ -109,6 +117,12 @@ function profileSlug(users: User[], profileId: string | null): string | undefine
   return users.find((member) => member.profileId === profileId)?.id
 }
 
+function nullableNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
 async function mapMissionRow(
   row: MissionRow,
   users: User[],
@@ -164,6 +178,13 @@ async function mapMissionRow(
     xp: row.xp,
     assignedTo: row.assigned_to,
     requiresValidation: row.requires_validation,
+    locationLat: nullableNumber(row.location_lat),
+    locationLng: nullableNumber(row.location_lng),
+    locationName: row.location_name ?? '',
+    mapIcon: normalizeMapIcon(
+      row.map_icon,
+      defaultMapIconForCategory(row.category),
+    ),
     icon: row.icon as MissionIcon,
     createdAt: row.created_at,
     coverUrl,
@@ -278,6 +299,13 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
           xp: draft.xp,
           assigned_to: draft.assignedTo,
           requires_validation: draft.requiresValidation,
+          location_lat: draft.locationLat,
+          location_lng: draft.locationLng,
+          location_name: draft.locationName.trim() || null,
+          map_icon: normalizeMapIcon(
+            draft.mapIcon,
+            defaultMapIconForCategory(draft.category),
+          ),
           cover_url: coverValue,
           icon: iconForMission(draft),
           created_by: user.profileId,
@@ -330,6 +358,13 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
         xp: draft.xp,
         assigned_to: draft.assignedTo,
         requires_validation: draft.requiresValidation,
+        location_lat: draft.locationLat,
+        location_lng: draft.locationLng,
+        location_name: draft.locationName.trim() || null,
+        map_icon: normalizeMapIcon(
+          draft.mapIcon,
+          defaultMapIconForCategory(draft.category),
+        ),
         cover_url: nextCover,
         icon:
           existing &&

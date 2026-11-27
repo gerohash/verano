@@ -1,4 +1,13 @@
-import { Archive, Award, BarChart3, Flag, House, UserRound, type LucideIcon } from 'lucide-react'
+import {
+  Archive,
+  Award,
+  BarChart3,
+  Flag,
+  House,
+  MapPinned,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
 
 export interface NavItem {
   path: string
@@ -20,6 +29,14 @@ export const NAV_ITEMS: NavItem[] = [
     subtitle: 'Tu verano, de un vistazo.',
     description: 'El pulso de la temporada: tu progreso, la misión activa y el camino del grupo.',
     step: 'Paso 1',
+  },
+  {
+    path: '/mapa',
+    label: 'Mapa',
+    icon: MapPinned,
+    subtitle: 'Cipolletti, punto por punto.',
+    description: 'Misiones, casas, spots y el radar del grupo en un solo mapa.',
+    step: 'Paso 7',
   },
   {
     path: '/misiones',

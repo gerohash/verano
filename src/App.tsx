@@ -12,12 +12,20 @@ import AchievementsPage from './pages/AchievementsPage'
 import ArchivePage from './pages/ArchivePage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
+import MapPage from './pages/MapPage'
 import MissionsPage from './pages/MissionsPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import ProfilePage from './pages/ProfilePage'
 import RankingsPage from './pages/RankingsPage'
 
-const IMPLEMENTED_PATHS = ['/misiones', '/rankings', '/logros', '/perfil', '/archivo']
+const IMPLEMENTED_PATHS = [
+  '/mapa',
+  '/misiones',
+  '/rankings',
+  '/logros',
+  '/perfil',
+  '/archivo',
+]
 
 function AppLoading() {
   return (
@@ -48,6 +56,7 @@ export default function App() {
                     <Route element={<ProtectedRoute />}>
                       <Route element={<AppLayout />}>
                         <Route index element={<DashboardPage />} />
+                        <Route path="mapa" element={<MapPage />} />
                         <Route path="misiones" element={<MissionsPage />} />
                         <Route path="rankings" element={<RankingsPage />} />
                         <Route path="logros" element={<AchievementsPage />} />

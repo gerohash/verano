@@ -1,3 +1,5 @@
+import type { MapIconFile } from './map'
+
 export const MISSION_CATEGORIES = ['Cultura', 'Deportes', 'Dinero', 'Aventuras'] as const
 export type MissionCategory = (typeof MISSION_CATEGORIES)[number]
 
@@ -37,6 +39,12 @@ export interface MissionDraft {
   assignedTo: string | null
   /** Si está activo, la completa queda pendiente de aprobación de otro integrante. */
   requiresValidation: boolean
+  /** Punto opcional del mapa de Cipolletti. */
+  locationLat: number | null
+  locationLng: number | null
+  locationName: string
+  /** Archivo de `/public/map-icons/` elegido para el mapa. */
+  mapIcon: MapIconFile
   coverUrl?: string
   /** Archivo elegido en el formulario, antes de subirlo a Storage. */
   coverFile?: File
