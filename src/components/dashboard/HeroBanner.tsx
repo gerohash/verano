@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { cn } from '../../lib/cn'
 
 const BANNERS: ReadonlyArray<{ src: string; position?: string }> = [
@@ -29,7 +29,7 @@ export function HeroBanner() {
 
   return (
     <section
-      className="group relative isolate overflow-hidden rounded-2xl border border-line/80 bg-[#080412]"
+      className="group relative isolate w-full overflow-hidden rounded-2xl border border-line/80 bg-[#080412]"
       aria-label="Pantalla de inicio"
       aria-roledescription="carrusel"
       onMouseEnter={() => setPaused(true)}
@@ -37,17 +37,21 @@ export function HeroBanner() {
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      <div className="relative h-[300px] sm:h-[340px] md:h-[420px]">
+      <div className="relative h-[200px] w-full sm:h-[340px] md:h-[420px]">
         {BANNERS.map((banner, index) => (
           <img
             key={banner.src}
             src={banner.src}
             alt={`Escena de verano ${index + 1}`}
             className={cn(
-              'absolute inset-0 h-full w-full animate-ken-burns object-cover object-center transition-opacity duration-[1800ms] ease-in-out motion-reduce:animate-none',
+              'absolute inset-0 h-full w-full animate-ken-burns object-cover object-center transition-opacity duration-[1800ms] ease-in-out motion-reduce:animate-none sm:object-[var(--banner-position)]',
               index === active ? 'opacity-100' : 'opacity-0',
             )}
-            style={{ objectPosition: banner.position }}
+            style={
+              {
+                '--banner-position': banner.position ?? 'center',
+              } as CSSProperties
+            }
             aria-hidden={index !== active}
             loading={index === 0 ? 'eager' : 'lazy'}
             draggable={false}
@@ -55,7 +59,7 @@ export function HeroBanner() {
         ))}
 
         <div
-          className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(180deg,rgba(5,3,12,0.16)_0%,rgba(5,3,12,0.06)_38%,rgba(5,3,12,0.62)_100%)]"
+          className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(180deg,rgba(5,3,12,0.1)_0%,rgba(5,3,12,0.02)_40%,rgba(5,3,12,0.42)_100%)] sm:bg-[linear-gradient(180deg,rgba(5,3,12,0.16)_0%,rgba(5,3,12,0.06)_38%,rgba(5,3,12,0.62)_100%)]"
           aria-hidden="true"
         />
         <div
@@ -63,11 +67,11 @@ export function HeroBanner() {
           aria-hidden="true"
         />
 
-        <p className="pointer-events-none absolute left-5 top-5 z-20 text-[8.5px] font-medium uppercase tracking-[0.42em] text-white opacity-40 sm:left-7 sm:top-7 sm:text-[9.5px]">
+        <p className="pointer-events-none absolute left-4 top-4 z-20 max-w-[calc(100%_-_2rem)] text-[8px] font-medium uppercase tracking-[0.32em] text-white opacity-40 sm:left-7 sm:top-7 sm:text-[9.5px] sm:tracking-[0.42em]">
           TOP VACATIONS
         </p>
 
-        <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 px-5 pb-4 sm:justify-end sm:px-7 sm:pb-5">
+        <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-center gap-2 px-4 pb-3 sm:justify-end sm:px-7 sm:pb-5">
           {BANNERS.map((banner, index) => (
             <button
               key={banner.src}

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Eye, EyeOff, Loader2, Lock } from 'lucide-react'
 import { Brand } from '../components/Brand'
+import { IntroVideoOverlay } from '../components/IntroVideoOverlay'
 import { SunMark } from '../components/SunMark'
 import { Avatar } from '../components/ui/Avatar'
 import { useAuth } from '../context/AuthContext'
@@ -267,6 +268,8 @@ export default function LoginPage() {
           </p>
         </section>
       </main>
+
+      <IntroVideoOverlay />
     </div>
   )
 }
