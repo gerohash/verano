@@ -1,45 +1,70 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertCircle,
   Archive,
   Camera,
   CheckCircle2,
   ChevronDown,
   Download,
   Film,
+  Loader2,
   Plus,
   Sparkles,
+  X,
 } from 'lucide-react'
 import { ArchiveCard } from '../components/archive/ArchiveCard'
 import { ArchivePreviewModal } from '../components/archive/ArchivePreviewModal'
 import { ArchiveUploadModal } from '../components/archive/ArchiveUploadModal'
+import { DeleteArchiveModal } from '../components/archive/DeleteArchiveModal'
 import { PageHeader } from '../components/layout/PageHeader'
 import { useArchive } from '../context/ArchiveContext'
 import { useAuth } from '../context/AuthContext'
 import {
   ARCHIVE_CATEGORIES,
-  formatArchiveFullDate,
-  formatFileSize,
   type ArchiveCategory,
   type ArchiveDraft,
   type ArchiveItem,
 } from '../data/archive'
 import { getUser } from '../data/users'
-import { createSignedDownloadUrl } from '../lib/supabaseMedia'
+import { downloadArchiveItem } from '../lib/archiveDownload'
 import { cn } from '../lib/cn'
 
 type ArchiveFilter = 'Todas' | ArchiveCategory
 type ArchiveSort = 'recent' | 'oldest'
+type ArchiveToastKind = 'success' | 'error' | 'download' | 'info'
+
+interface ArchiveToast {
+  message: string
+  kind: ArchiveToastKind
+}
+
+interface BulkProgress {
+  current: number
+  total: number
+}
 
 const FILTERS: ArchiveFilter[] = ['Todas', ...ARCHIVE_CATEGORIES]
+const BULK_DOWNLOAD_DELAY_MS = 400
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
 
 export default function ArchivePage() {
-  const { user } = useAuth()
-  const { archive, addArchiveItem } = useArchive()
+  const { user, isAdmin } = useAuth()
+  const { archive, addArchiveItem, deleteArchiveItem } = useArchive()
   const [filter, setFilter] = useState<ArchiveFilter>('Todas')
   const [sort, setSort] = useState<ArchiveSort>('recent')
   const [uploadOpen, setUploadOpen] = useState(false)
   const [previewItem, setPreviewItem] = useState<ArchiveItem | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [deletingItem, setDeletingItem] = useState<ArchiveItem | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [bulkProgress, setBulkProgress] = useState<BulkProgress | null>(null)
+  const [toast, setToast] = useState<ArchiveToast | null>(null)
+  const bulkAbortRef = useRef<AbortController | null>(null)
+  const bulkCancelledRef = useRef(false)
+  const bulkRunningRef = useRef(false)
+  const deletingRef = useRef(false)
 
   const visibleItems = useMemo(() => {
     const filtered =
@@ -55,12 +80,39 @@ export default function ArchivePage() {
 
   const photoCount = visibleItems.filter((item) => item.type === 'Foto').length
   const videoCount = visibleItems.filter((item) => item.type === 'Video').length
+  const toastTone =
+    toast?.kind === 'error'
+      ? 'border-[#4a2a24] bg-[#201513] text-[#f0c4bc]'
+      : 'border-line bg-[#111622] text-white'
+  const toastIconTone =
+    toast?.kind === 'error'
+      ? 'text-[#e2a297]'
+      : toast?.kind === 'download' || toast?.kind === 'info'
+        ? 'text-gold'
+        : 'text-mint'
 
   useEffect(() => {
     if (!toast) return
-    const timeout = window.setTimeout(() => setToast(null), 2800)
+    const timeout = window.setTimeout(() => setToast(null), 3200)
     return () => window.clearTimeout(timeout)
   }, [toast])
+
+  useEffect(() => {
+    return () => {
+      bulkCancelledRef.current = true
+      bulkRunningRef.current = false
+      bulkAbortRef.current?.abort()
+    }
+  }, [])
+
+  function showToast(message: string, kind: ArchiveToastKind = 'success') {
+    setToast({ message, kind })
+  }
+
+  function canDelete(item: ArchiveItem): boolean {
+    if (!user) return false
+    return isAdmin || item.authorId === user.id || item.authorId === user.profileId
+  }
 
   async function handleSubmit(draft: ArchiveDraft) {
     if (!user) return
@@ -68,58 +120,143 @@ export default function ArchivePage() {
     setFilter('Todas')
     setSort('recent')
     setUploadOpen(false)
-    setToast('Archivo subido al verano.')
+    showToast('Archivo subido al verano.')
   }
 
-  async function handleDownload(item: ArchiveItem, authorName: string) {
-    if (item.storagePath) {
-      const signed =
-        (await createSignedDownloadUrl(item.storagePath, item.fileName)) ??
-        item.publicUrl
+  async function handleDownload(item: ArchiveItem) {
+    try {
+      const result = await downloadArchiveItem(item, {
+        authorName: getUser(item.authorId)?.name,
+      })
 
-      if (!signed) {
-        setToast('No pudimos generar el enlace de descarga.')
-        return
-      }
+      showToast(
+        result === 'file'
+          ? 'Descarga iniciada.'
+          : 'Descarga de metadatos iniciada.',
+        'download',
+      )
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
 
-      const anchor = document.createElement('a')
-      anchor.href = signed
-      anchor.download = item.fileName || 'recuerdo'
-      anchor.target = '_blank'
-      anchor.rel = 'noopener noreferrer'
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      setToast('Descarga iniciada.')
+      showToast(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos descargar el archivo.',
+        'error',
+      )
+    }
+  }
+
+  function requestDelete(item: ArchiveItem) {
+    if (!canDelete(item)) {
+      showToast(
+        'Solo el autor o el administrador puede eliminar este recuerdo.',
+        'error',
+      )
       return
     }
 
-    const lines = [
-      'verano. — Archivo del verano',
-      '==============================',
-      '',
-      `Nombre: ${item.title}`,
-      `Tipo: ${item.type}`,
-      `Categoría: ${item.category}`,
-      `Archivo original: ${item.fileName}`,
-      `Tamaño: ${formatFileSize(item.fileSize)}`,
-      `Autor: ${authorName}`,
-      `Fecha: ${formatArchiveFullDate(item.createdAt)}`,
-      '',
-      'Este recuerdo fue migrado solo con metadatos. El archivo binario',
-      'no estaba disponible en el almacenamiento local anterior.',
-    ]
+    // Evitamos dos modales abiertos a la vez; la confirmación toma el control.
+    setPreviewItem(null)
+    setDeletingItem(item)
+  }
 
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `${item.fileName.replace(/\.[^.]+$/, '') || 'recuerdo'}-verano.txt`
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setToast('Descarga de metadatos iniciada.')
+  async function handleConfirmDelete() {
+    if (!deletingItem || deletingRef.current) return
+
+    deletingRef.current = true
+    setDeleting(true)
+
+    try {
+      await deleteArchiveItem(deletingItem)
+      setDeletingItem(null)
+      showToast('Recuerdo eliminado.')
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos eliminar el recuerdo.',
+        'error',
+      )
+    } finally {
+      deletingRef.current = false
+      setDeleting(false)
+    }
+  }
+
+  function cancelBulkDownload() {
+    bulkCancelledRef.current = true
+    bulkAbortRef.current?.abort()
+  }
+
+  async function handleDownloadAll() {
+    if (bulkRunningRef.current || visibleItems.length === 0) return
+
+    const items = [...visibleItems]
+    const controller = new AbortController()
+
+    bulkRunningRef.current = true
+    bulkAbortRef.current = controller
+    bulkCancelledRef.current = false
+    setToast(null)
+    setBulkProgress({ current: 0, total: items.length })
+
+    let completed = 0
+    let failed = 0
+
+    try {
+      for (let index = 0; index < items.length; index += 1) {
+        if (bulkCancelledRef.current) break
+
+        setBulkProgress({ current: index + 1, total: items.length })
+
+        try {
+          await downloadArchiveItem(items[index], {
+            authorName: getUser(items[index].authorId)?.name,
+            signal: controller.signal,
+          })
+          completed += 1
+        } catch (error) {
+          if (controller.signal.aborted || bulkCancelledRef.current) break
+          failed += 1
+        }
+
+        if (index < items.length - 1) {
+          await wait(BULK_DOWNLOAD_DELAY_MS)
+        }
+      }
+
+      if (bulkCancelledRef.current) {
+        showToast(
+          `Descarga cancelada. ${completed} de ${items.length} archivos descargados.`,
+          'info',
+        )
+      } else if (failed > 0) {
+        showToast(
+          `Descarga completada: ${completed} de ${items.length}. ${failed} no se pudieron descargar.`,
+          'error',
+        )
+      } else {
+        showToast(
+          `Descarga completa: ${completed} archivo${completed === 1 ? '' : 's'}.`,
+          'download',
+        )
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        showToast(
+          error instanceof Error
+            ? error.message
+            : 'No pudimos completar la descarga.',
+          'error',
+        )
+      }
+    } finally {
+      bulkRunningRef.current = false
+      bulkAbortRef.current = null
+      bulkCancelledRef.current = false
+      setBulkProgress(null)
+    }
   }
 
   return (
@@ -128,14 +265,50 @@ export default function ArchivePage() {
         title="Archivo"
         subtitle="El banco de recuerdos del verano. Fotos y videos para revivir y armar el documental."
         actions={
-          <button
-            type="button"
-            onClick={() => setUploadOpen(true)}
-            className="btn-gold h-10 w-full px-4 sm:w-auto"
-          >
-            <Plus size={15} strokeWidth={2.2} />
-            Subir Archivo
-          </button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="btn-gold h-10 w-full px-4 sm:w-auto"
+            >
+              <Plus size={15} strokeWidth={2.2} />
+              Subir Archivo
+            </button>
+
+            {bulkProgress ? (
+              <div className="flex w-full items-center gap-2 sm:w-auto">
+                <button
+                  type="button"
+                  disabled
+                  aria-live="polite"
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-warmLine bg-warm px-3.5 text-[11.5px] font-medium text-gold disabled:cursor-wait disabled:opacity-100 sm:flex-none"
+                >
+                  <Loader2 size={14} className="animate-spin" />
+                  Descargando {bulkProgress.current} / {bulkProgress.total}...
+                </button>
+                <button
+                  type="button"
+                  onClick={cancelBulkDownload}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[11.5px] font-medium text-fog transition hover:border-[#2a3648] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+                >
+                  <X size={13} strokeWidth={2.2} />
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleDownloadAll()}
+                disabled={visibleItems.length === 0}
+                title="Descargar los recuerdos visibles con el filtro actual"
+                aria-label="Descargar todos los recuerdos visibles"
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-line bg-panel px-4 text-[12px] font-medium text-fog transition hover:border-[#2a3648] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+              >
+                <Download size={14} strokeWidth={1.9} />
+                Descargar todo
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -217,6 +390,8 @@ export default function ArchivePage() {
               item={item}
               author={getUser(item.authorId)}
               onOpen={setPreviewItem}
+              onDownload={(archiveItem) => void handleDownload(archiveItem)}
+              onDelete={canDelete(item) ? requestDelete : undefined}
             />
           ))}
         </div>
@@ -264,20 +439,45 @@ export default function ArchivePage() {
         item={previewItem}
         author={previewItem ? getUser(previewItem.authorId) : undefined}
         onClose={() => setPreviewItem(null)}
-        onDownload={handleDownload}
+        onDownload={(item) => void handleDownload(item)}
+        onDelete={
+          previewItem && canDelete(previewItem) ? requestDelete : undefined
+        }
+      />
+
+      <DeleteArchiveModal
+        item={deletingItem}
+        busy={deleting}
+        onClose={() => {
+          if (!deleting) setDeletingItem(null)
+        }}
+        onConfirm={() => void handleConfirmDelete()}
       />
 
       {toast && (
         <div
           role="status"
-          className="fixed bottom-6 right-6 z-[80] flex items-center gap-2 rounded-xl border border-line bg-[#111622] px-4 py-3 text-[12px] text-white shadow-2xl animate-soft-in"
-        >
-          {toast.startsWith('Descarga') ? (
-            <Download size={15} strokeWidth={1.8} className="text-mint" />
-          ) : (
-            <CheckCircle2 size={15} strokeWidth={1.8} className="text-mint" />
+          className={cn(
+            'fixed right-3 top-3 z-[2200] flex w-[calc(100vw-1.5rem)] max-w-sm items-start gap-2.5 rounded-xl border px-3.5 py-3 text-[12px] shadow-2xl backdrop-blur-xl animate-toast-in sm:right-6 sm:top-6',
+            toastTone,
           )}
-          {toast}
+        >
+          {toast.kind === 'error' ? (
+            <AlertCircle size={15} strokeWidth={1.9} className={toastIconTone} />
+          ) : toast.kind === 'download' || toast.kind === 'info' ? (
+            <Download size={15} strokeWidth={1.9} className={toastIconTone} />
+          ) : (
+            <CheckCircle2 size={15} strokeWidth={1.9} className={toastIconTone} />
+          )}
+          <p className="min-w-0 flex-1 leading-relaxed">{toast.message}</p>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Cerrar notificación"
+            className="-mr-1 -mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-current opacity-50 transition hover:bg-white/[0.06] hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
     </div>

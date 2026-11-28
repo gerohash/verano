@@ -1,4 +1,4 @@
-import { Camera, Eye, Film } from 'lucide-react'
+import { Camera, Download, Film, Trash2 } from 'lucide-react'
 import type { ArchiveItem } from '../../data/archive'
 import { formatArchiveDate } from '../../data/archive'
 import type { User } from '../../data/users'
@@ -9,9 +9,18 @@ interface ArchiveCardProps {
   item: ArchiveItem
   author: User | undefined
   onOpen: (item: ArchiveItem) => void
+  onDownload: (item: ArchiveItem) => void
+  /** Se omite cuando el usuario no es el autor ni el administrador. */
+  onDelete?: (item: ArchiveItem) => void
 }
 
-export function ArchiveCard({ item, author, onOpen }: ArchiveCardProps) {
+export function ArchiveCard({
+  item,
+  author,
+  onOpen,
+  onDownload,
+  onDelete,
+}: ArchiveCardProps) {
   const category = ARCHIVE_CATEGORY_VISUALS[item.category]
   const CategoryIcon = category.icon
   const isVideo = item.type === 'Video' || item.mimeType.startsWith('video/')
@@ -26,6 +35,7 @@ export function ArchiveCard({ item, author, onOpen }: ArchiveCardProps) {
       title={`Ver ${item.title}`}
       onClick={() => onOpen(item)}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
           onOpen(item)
@@ -63,12 +73,37 @@ export function ArchiveCard({ item, author, onOpen }: ArchiveCardProps) {
           {item.type}
         </span>
 
-        <span
-          aria-hidden="true"
-          className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#0b0f19]/55 text-fog backdrop-blur-sm transition group-hover:border-gold/40 group-hover:bg-[#0b0f19]/80 group-hover:text-gold"
-        >
-          <Eye size={14} strokeWidth={1.9} />
-        </span>
+        <div className="absolute right-3 top-3 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onDownload(item)
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+            aria-label={`Descargar ${item.title}`}
+            title="Descargar"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#0b0f19]/55 text-fog backdrop-blur-sm transition hover:border-gold/40 hover:bg-[#0b0f19]/80 hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+          >
+            <Download size={14} strokeWidth={1.9} />
+          </button>
+
+          {onDelete ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation()
+                onDelete(item)
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+              aria-label={`Eliminar ${item.title}`}
+              title="Eliminar"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-[#0b0f19]/55 text-fog backdrop-blur-sm transition hover:border-[#7a3a30] hover:bg-[#2a1a17]/90 hover:text-[#e2a297] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e2a297]/50"
+            >
+              <Trash2 size={14} strokeWidth={1.9} />
+            </button>
+          ) : null}
+        </div>
 
         <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3">
           <span

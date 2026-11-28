@@ -1,4 +1,4 @@
-import { AlertCircle, Camera, Download, Film, X } from 'lucide-react'
+import { AlertCircle, Camera, Download, Film, Trash2, X } from 'lucide-react'
 import {
   formatArchiveFullDate,
   formatFileSize,
@@ -13,7 +13,9 @@ interface ArchivePreviewModalProps {
   item: ArchiveItem | null
   author: User | undefined
   onClose: () => void
-  onDownload: (item: ArchiveItem, authorName: string) => void
+  onDownload: (item: ArchiveItem) => void
+  /** Se omite cuando el usuario no es el autor ni el administrador. */
+  onDelete?: (item: ArchiveItem) => void
 }
 
 export function ArchivePreviewModal({
@@ -21,6 +23,7 @@ export function ArchivePreviewModal({
   author,
   onClose,
   onDownload,
+  onDelete,
 }: ArchivePreviewModalProps) {
   if (!item) return null
 
@@ -49,15 +52,29 @@ export function ArchivePreviewModal({
               {item.title}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar visor"
-            className="icon-btn -mr-1 -mt-1 shrink-0"
-            autoFocus
-          >
-            <X size={18} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            {onDelete ? (
+              <button
+                type="button"
+                onClick={() => onDelete(item)}
+                aria-label="Eliminar recuerdo"
+                title="Eliminar"
+                className="-mt-1 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-transparent text-muted transition hover:border-[#4a2a24] hover:bg-[#2a1a17] hover:text-[#e2a297] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e2a297]/50"
+              >
+                <Trash2 size={16} strokeWidth={1.8} />
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar visor"
+              className="icon-btn -mr-1 -mt-1 shrink-0"
+              autoFocus
+            >
+              <X size={18} />
+            </button>
+          </div>
         </header>
 
         <div className="flex min-h-[220px] items-center justify-center bg-[#070b12] px-2 py-3 sm:px-4 sm:py-5">
@@ -144,7 +161,7 @@ export function ArchivePreviewModal({
 
             <button
               type="button"
-              onClick={() => onDownload(item, authorName)}
+              onClick={() => onDownload(item)}
               className="btn-gold h-9 w-full shrink-0 px-3.5 text-[12px] sm:w-auto"
             >
               <Download size={14} strokeWidth={2} />

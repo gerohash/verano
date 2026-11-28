@@ -15,6 +15,7 @@ import type {
 } from '../data/archive'
 import type { User } from '../data/users'
 import {
+  isStoragePath,
   resolveMediaUrl,
   uploadMedia,
 } from '../lib/supabaseMedia'
@@ -38,6 +39,7 @@ interface ArchiveRow {
 interface ArchiveContextValue {
   archive: ArchiveItem[]
   addArchiveItem: (draft: ArchiveDraft, authorId: string) => Promise<ArchiveItem>
+  deleteArchiveItem: (item: ArchiveItem) => Promise<void>
 }
 
 const ArchiveContext = createContext<ArchiveContextValue | null>(null)
@@ -89,7 +91,7 @@ async function fetchArchive(users: User[]): Promise<ArchiveItem[]> {
 }
 
 export function ArchiveProvider({ children }: { children: ReactNode }) {
-  const { user, users } = useAuth()
+  const { user, users, isAdmin } = useAuth()
   const [archive, setArchive] = useState<ArchiveItem[]>([])
 
   const loadArchive = useCallback(async () => {
@@ -179,9 +181,67 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
     [loadArchive, user, users],
   )
 
+  const deleteArchiveItem = useCallback(
+    async (item: ArchiveItem) => {
+      if (!supabase || !user) throw new Error('No hay una sesión activa.')
+
+      const canDelete =
+        isAdmin ||
+        item.authorId === user.id ||
+        item.authorId === user.profileId
+
+      if (!canDelete) {
+        throw new Error('Solo el autor o el administrador puede eliminar este recuerdo.')
+      }
+
+      // Quitamos la tarjeta de inmediato para que la galería responda al toque.
+      setArchive((current) => current.filter((entry) => entry.id !== item.id))
+
+      try {
+        if (isStoragePath(item.storagePath)) {
+          const { error: storageError } = await supabase.storage
+            .from('archive')
+            .remove([item.storagePath])
+
+          if (storageError) {
+            throw new Error(
+              supabaseErrorMessage(
+                storageError,
+                'No pudimos borrar el archivo de Storage.',
+              ),
+            )
+          }
+        }
+
+        const { data, error } = await supabase
+          .from('archive_items')
+          .delete()
+          .eq('id', item.id)
+          .select('id')
+
+        if (error) {
+          throw new Error(
+            supabaseErrorMessage(error, 'No pudimos eliminar el recuerdo.'),
+          )
+        }
+
+        if (!data || data.length === 0) {
+          throw new Error(
+            'No pudimos eliminar el recuerdo. Verificá que tengas permisos.',
+          )
+        }
+      } catch (error) {
+        // Si algo falla, restauramos la fila desde Supabase.
+        await loadArchive().catch(() => undefined)
+        throw error
+      }
+    },
+    [isAdmin, loadArchive, user],
+  )
+
   const value = useMemo<ArchiveContextValue>(
-    () => ({ archive, addArchiveItem }),
-    [archive, addArchiveItem],
+    () => ({ archive, addArchiveItem, deleteArchiveItem }),
+    [archive, addArchiveItem, deleteArchiveItem],
   )
 
   return <ArchiveContext.Provider value={value}>{children}</ArchiveContext.Provider>
