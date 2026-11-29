@@ -5,6 +5,7 @@ import { NAV_ITEMS } from './config/navigation'
 import { AchievementsProvider } from './context/AchievementsContext'
 import { ArchiveProvider } from './context/ArchiveContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { MissionProposalsProvider } from './context/MissionProposalsContext'
 import { MissionsProvider } from './context/MissionsContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { ToastProvider } from './context/ToastContext'
@@ -47,9 +48,10 @@ export default function App() {
       <ToastProvider>
         <AuthProvider>
           <MissionsProvider>
-            <AchievementsProvider>
-              <ArchiveProvider>
-                <BrowserRouter>
+            <MissionProposalsProvider>
+              <AchievementsProvider>
+                <ArchiveProvider>
+                  <BrowserRouter>
                   <Routes>
                     <Route path="/login" element={<LoginRoute />} />
 
@@ -77,9 +79,10 @@ export default function App() {
 
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
-                </BrowserRouter>
-              </ArchiveProvider>
-            </AchievementsProvider>
+                  </BrowserRouter>
+                </ArchiveProvider>
+              </AchievementsProvider>
+            </MissionProposalsProvider>
           </MissionsProvider>
         </AuthProvider>
       </ToastProvider>

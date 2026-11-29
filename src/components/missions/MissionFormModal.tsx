@@ -10,6 +10,7 @@ import {
   Sparkles,
   Star,
   UsersRound,
+  Vote,
   X,
   Zap,
   type LucideIcon,
@@ -47,15 +48,32 @@ const TYPE_OPTIONS: Array<{
 const inputClass =
   'h-11 w-full rounded-lg border border-line bg-[#0a0f19] px-3.5 text-[12.5px] text-white placeholder:text-muted/50 transition focus:border-warmLine focus:outline-none focus:ring-2 focus:ring-gold/20'
 
+type MissionFormMode = 'direct' | 'proposal'
+
 interface MissionFormModalProps {
   open: boolean
   mission: MissionView | null
   onClose: () => void
   onSubmit: (draft: MissionDraft) => void
+  /** Cuando existe, el formulario puede enviar la misión a votación. */
+  onPropose?: (draft: MissionDraft) => void
+  /** Gero puede crear directamente. Los demás sólo pueden proponer. */
+  canCreateDirect?: boolean
+  /** Habilita el envío a “Misiones por votar”. */
+  canPropose?: boolean
 }
 
-export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFormModalProps) {
+export function MissionFormModal({
+  open,
+  mission,
+  onClose,
+  onSubmit,
+  onPropose,
+  canCreateDirect = true,
+  canPropose = false,
+}: MissionFormModalProps) {
   const { users } = useAuth()
+  const [mode, setMode] = useState<MissionFormMode>('direct')
   const [type, setType] = useState<MissionType>('Principal')
   const [category, setCategory] = useState<MissionCategory>('Cultura')
   const [isGroup, setIsGroup] = useState(false)
@@ -78,6 +96,12 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
 
   useEffect(() => {
     if (!open) return
+
+    setMode(
+      mission || !canPropose || canCreateDirect
+        ? 'direct'
+        : 'proposal',
+    )
 
     if (mission) {
       setType(mission.type)
@@ -120,9 +144,11 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
 
     setCoverError(null)
     setFormError(null)
-  }, [open, mission])
+  }, [canCreateDirect, canPropose, open, mission])
 
   const isEditing = Boolean(mission)
+  const proposalMode = !isEditing && canPropose && mode === 'proposal'
+  const showModeChoice = !isEditing && canPropose && canCreateDirect
   const assignableUsers = users.filter((member) => Boolean(member.profileId))
 
   async function onCoverSelected(file: File | undefined) {
@@ -171,7 +197,7 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       return
     }
 
-    onSubmit({
+    const draft: MissionDraft = {
       title: cleanTitle,
       description: cleanDescription,
       category,
@@ -187,7 +213,14 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       mapIcon,
       coverUrl,
       coverFile,
-    })
+    }
+
+    if (proposalMode) {
+      onPropose?.(draft)
+      return
+    }
+
+    onSubmit(draft)
   }
 
   return (
@@ -200,15 +233,25 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
       <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col sm:max-h-[90vh]">
         <header className="flex items-start justify-between gap-4 border-b border-line/70 px-5 py-5 sm:px-6">
           <div>
-            <p className="eyebrow text-gold/80">Panel de administrador</p>
+            <p className="eyebrow text-gold/80">
+              {proposalMode ? 'Propuesta de misión' : 'Panel de administrador'}
+            </p>
             <h2
               id="mission-form-title"
               className="mt-1.5 text-[20px] font-semibold tracking-[-0.02em] text-white"
             >
-              {isEditing ? 'Editar misión' : 'Nueva misión'}
+              {isEditing
+                ? 'Editar misión'
+                : proposalMode
+                  ? 'Proponer misión'
+                  : 'Nueva misión'}
             </h2>
             <p className="mt-1 text-[11.5px] text-muted">
-              Solo Gero puede crear y editar misiones.
+              {proposalMode
+                ? 'Tu propuesta se envía a “Misiones por votar”. El grupo la aprueba o rechaza.'
+                : isEditing
+                  ? 'Solo Gero puede editar misiones.'
+                  : 'Creá la misión directamente o enviala a votación.'}
             </p>
           </div>
           <button
@@ -223,6 +266,92 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
+            {showModeChoice && (
+              <section className="rounded-xl border border-line bg-[#0b101b] p-3.5">
+                <p className="eyebrow mb-2.5">¿Cómo querés crearla?</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    aria-pressed={mode === 'direct'}
+                    onClick={() => setMode('direct')}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
+                      mode === 'direct'
+                        ? 'border-warmLine bg-warm'
+                        : 'border-line bg-[#111622] hover:border-[#2a3648]',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
+                        mode === 'direct'
+                          ? 'border-warmLine bg-[#332d1c] text-gold'
+                          : 'border-line bg-[#131a28] text-muted',
+                      )}
+                    >
+                      <ShieldCheck size={15} strokeWidth={1.8} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          'block text-[12px] font-semibold',
+                          mode === 'direct' ? 'text-gold' : 'text-white',
+                        )}
+                      >
+                        Crear directamente
+                      </span>
+                      <span className="mt-0.5 block text-[9.5px] text-muted">
+                        Se añade ya a la lista de Misiones.
+                      </span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={mode === 'proposal'}
+                    onClick={() => setMode('proposal')}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
+                      mode === 'proposal'
+                        ? 'border-warmLine bg-warm'
+                        : 'border-line bg-[#111622] hover:border-[#2a3648]',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
+                        mode === 'proposal'
+                          ? 'border-warmLine bg-[#332d1c] text-gold'
+                          : 'border-line bg-[#131a28] text-muted',
+                      )}
+                    >
+                      <Vote size={15} strokeWidth={1.8} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={cn(
+                          'block text-[12px] font-semibold',
+                          mode === 'proposal' ? 'text-gold' : 'text-white',
+                        )}
+                      >
+                        Enviar a votación
+                      </span>
+                      <span className="mt-0.5 block text-[9.5px] text-muted">
+                        Los 4 integrantes deciden si se crea.
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {!isEditing && canPropose && !canCreateDirect && (
+              <p className="rounded-lg border border-gold/20 bg-gold/[0.05] px-3 py-2 text-[10.5px] leading-relaxed text-gold-soft/90">
+                Esta misión se enviará a “Misiones por votar”. Gero, Tomi, Nico y
+                Mateo la deciden entre todos.
+              </p>
+            )}
+
             <section>
               <p className="eyebrow mb-2.5">Tipo de misión</p>
               <div className="grid gap-2 sm:grid-cols-3">
@@ -685,8 +814,18 @@ export function MissionFormModal({ open, mission, onClose, onSubmit }: MissionFo
               Cancelar
             </button>
             <button type="submit" className="btn-gold h-10 px-4">
-              {isEditing ? <Check size={15} strokeWidth={2} /> : <Plus size={15} strokeWidth={2} />}
-              {isEditing ? 'Guardar cambios' : 'Crear misión'}
+              {isEditing ? (
+                <Check size={15} strokeWidth={2} />
+              ) : proposalMode ? (
+                <Vote size={15} strokeWidth={2} />
+              ) : (
+                <Plus size={15} strokeWidth={2} />
+              )}
+              {isEditing
+                ? 'Guardar cambios'
+                : proposalMode
+                  ? 'Enviar a votación'
+                  : 'Crear misión'}
             </button>
           </footer>
         </form>

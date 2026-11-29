@@ -5,11 +5,14 @@ import { HeroBanner } from '../components/dashboard/HeroBanner'
 import { PlayerCard } from '../components/dashboard/PlayerCard'
 import { RankingCard } from '../components/dashboard/RankingCard'
 import { RecentMedals } from '../components/dashboard/RecentMedals'
+import { MissionProposalsSection } from '../components/missions/MissionProposalsSection'
 
 export default function DashboardPage() {
   return (
     <div className="animate-fade-up space-y-8 pb-2">
       <HeroBanner />
+
+      <MissionProposalsSection />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_352px]">
         <div className="min-w-0 space-y-8">

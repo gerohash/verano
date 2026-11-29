@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, Plus, Sparkles } from 'lucide-react'
-import { AdminOnly } from '../components/AdminOnly'
 import { CelebrationBurst } from '../components/missions/CelebrationBurst'
 import { DeleteMissionModal } from '../components/missions/DeleteMissionModal'
 import { MissionCard } from '../components/missions/MissionCard'
@@ -16,6 +15,7 @@ import {
 } from '../data/missions'
 import { useAchievements } from '../context/AchievementsContext'
 import { useAuth } from '../context/AuthContext'
+import { useMissionProposals } from '../context/MissionProposalsContext'
 import { useMissions } from '../context/MissionsContext'
 import { useToast } from '../context/ToastContext'
 import { cn } from '../lib/cn'
@@ -36,7 +36,8 @@ export default function MissionsPage() {
     completeMission,
     approveMission,
   } = useMissions()
-  const { user, users } = useAuth()
+  const { user, users, isAdmin } = useAuth()
+  const { proposeMission } = useMissionProposals()
   const { evaluateAchievements } = useAchievements()
   const { showMissionToast } = useToast()
   const [view, setView] = useState<MissionViewMode>('general')
@@ -179,6 +180,21 @@ export default function MissionsPage() {
     } catch (error) {
       setToast(
         error instanceof Error ? error.message : 'No pudimos guardar la misión.',
+      )
+    }
+  }
+
+  async function handlePropose(draft: MissionDraft) {
+    try {
+      await proposeMission(draft)
+      setFormOpen(false)
+      setEditingMission(null)
+      setToast('Propuesta enviada a “Misiones por votar”.')
+    } catch (error) {
+      setToast(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos enviar la propuesta.',
       )
     }
   }
@@ -334,12 +350,10 @@ export default function MissionsPage() {
               ? 'La temporada está esperando su primera misión.'
               : `Todavía no hay misiones para ${filter === 'Grupales' ? 'el grupo' : `la categoría ${filter}`}.`}
         </p>
-        <AdminOnly>
-          <button type="button" onClick={openCreate} className="btn-gold mt-5 h-10 px-4">
-            <Plus size={15} strokeWidth={2.2} />
-            Añadir misión
-          </button>
-        </AdminOnly>
+        <button type="button" onClick={openCreate} className="btn-gold mt-5 h-10 px-4">
+          <Plus size={15} strokeWidth={2.2} />
+          Proponer misión
+        </button>
       </div>
     )
   }
@@ -373,16 +387,14 @@ export default function MissionsPage() {
           </p>
         </div>
 
-        <AdminOnly>
-          <button
-            type="button"
-            onClick={openCreate}
-            className="btn-gold h-10 w-full shrink-0 px-4 sm:w-auto"
-          >
-            <Plus size={15} strokeWidth={2.2} />
-            Añadir misión
-          </button>
-        </AdminOnly>
+        <button
+          type="button"
+          onClick={openCreate}
+          className="btn-gold h-10 w-full shrink-0 px-4 sm:w-auto"
+        >
+          <Plus size={15} strokeWidth={2.2} />
+          Proponer misión
+        </button>
       </header>
 
       <div
@@ -597,8 +609,14 @@ export default function MissionsPage() {
       <MissionFormModal
         open={formOpen}
         mission={editingMission}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false)
+          setEditingMission(null)
+        }}
         onSubmit={handleSubmit}
+        onPropose={handlePropose}
+        canCreateDirect={isAdmin}
+        canPropose={!editingMission}
       />
 
       <DeleteMissionModal

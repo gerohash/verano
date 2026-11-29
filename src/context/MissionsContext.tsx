@@ -72,6 +72,8 @@ interface MissionsContextValue {
   allMissions: Mission[]
   /** Misiones resueltas para el usuario logueado. */
   missions: MissionView[]
+  /** Vuelve a leer las misiones desde Supabase. */
+  refreshMissions: () => Promise<Mission[]>
   createMission: (draft: MissionDraft) => Promise<Mission>
   updateMission: (id: string, draft: MissionDraft) => Promise<void>
   deleteMission: (id: string) => Promise<void>
@@ -472,6 +474,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     () => ({
       allMissions: storedMissions,
       missions,
+      refreshMissions: loadMissions,
       createMission,
       updateMission,
       deleteMission,
@@ -482,6 +485,7 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
     [
       storedMissions,
       missions,
+      loadMissions,
       createMission,
       updateMission,
       deleteMission,

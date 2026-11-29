@@ -8,11 +8,22 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { Sparkles, Star, Trophy, X, Zap } from 'lucide-react'
+import {
+  AlertCircle,
+  CheckCircle2,
+  Info,
+  Sparkles,
+  Star,
+  Trophy,
+  X,
+  Zap,
+} from 'lucide-react'
+import { cn } from '../lib/cn'
 
 const TOAST_DURATION = 6000
 
-export type ToastKind = 'achievement' | 'mission'
+export type ToastKind = 'achievement' | 'mission' | 'notice'
+export type ToastTone = 'success' | 'error' | 'info'
 
 export interface ToastOptions {
   title: string
@@ -22,14 +33,24 @@ export interface ToastOptions {
   recipientName?: string
 }
 
-interface ToastItem extends ToastOptions {
+interface RewardToastItem extends ToastOptions {
   id: string
-  kind: ToastKind
+  kind: 'achievement' | 'mission'
 }
+
+interface NoticeToastItem {
+  id: string
+  kind: 'notice'
+  message: string
+  tone: ToastTone
+}
+
+type ToastItem = RewardToastItem | NoticeToastItem
 
 interface ToastContextValue {
   showAchievementToast: (options: ToastOptions) => void
   showMissionToast: (options: ToastOptions) => void
+  showNotice: (message: string, tone?: ToastTone) => void
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null)
@@ -51,7 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const pushToast = useCallback(
-    (kind: ToastKind, options: ToastOptions) => {
+    (kind: 'achievement' | 'mission', options: ToastOptions) => {
       const id = newToastId()
       setToasts((current) => [...current, { ...options, id, kind }].slice(-3))
 
@@ -71,6 +92,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [pushToast],
   )
 
+  const showNotice = useCallback(
+    (message: string, tone: ToastTone = 'success') => {
+      const id = newToastId()
+      setToasts((current) => [
+        ...current,
+        { id, kind: 'notice' as const, message, tone },
+      ].slice(-3))
+
+      const timer = window.setTimeout(() => dismiss(id), TOAST_DURATION)
+      timers.current.set(id, timer)
+    },
+    [dismiss],
+  )
+
   useEffect(() => {
     const activeTimers = timers.current
     return () => {
@@ -80,8 +115,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<ToastContextValue>(
-    () => ({ showAchievementToast, showMissionToast }),
-    [showAchievementToast, showMissionToast],
+    () => ({ showAchievementToast, showMissionToast, showNotice }),
+    [showAchievementToast, showMissionToast, showNotice],
   )
 
   return (
@@ -94,6 +129,71 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed right-3 top-3 z-[120] flex w-[calc(100vw-1.5rem)] max-w-[376px] flex-col gap-2 sm:right-6 sm:top-6"
       >
         {toasts.map((toast) => {
+          if (toast.kind === 'notice') {
+            const tone = toast.tone
+            const Icon =
+              tone === 'error'
+                ? AlertCircle
+                : tone === 'info'
+                  ? Info
+                  : CheckCircle2
+            const toneClass =
+              tone === 'error'
+                ? 'border-[#6b3330] bg-[#241715]/95 text-[#e2a297]'
+                : tone === 'info'
+                  ? 'border-gold/30 bg-[#111622]/95 text-gold'
+                  : 'border-mint/30 bg-[#111622]/95 text-mint'
+            const lineClass =
+              tone === 'error'
+                ? 'via-[#e2a297]/70'
+                : tone === 'info'
+                  ? 'via-gold/70'
+                  : 'via-mint/70'
+
+            return (
+              <div
+                key={toast.id}
+                role="status"
+                className={cn(
+                  'pointer-events-auto relative overflow-hidden rounded-2xl border p-4 shadow-[0_24px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-xl animate-toast-in',
+                  toneClass,
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent',
+                    lineClass,
+                  )}
+                />
+
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+                    <Icon size={19} strokeWidth={1.7} />
+                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[9.5px] font-semibold tracking-[0.16em] opacity-80">
+                      MISIONES POR VOTAR
+                    </p>
+                    <p className="mt-1 text-[12.5px] font-semibold leading-snug text-white">
+                      {toast.message}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => dismiss(toast.id)}
+                    aria-label="Cerrar notificación"
+                    className="-mr-1 -mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-white/[0.05] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              </div>
+            )
+          }
+
           const isMission = toast.kind === 'mission'
           const Icon = isMission ? Sparkles : Trophy
 

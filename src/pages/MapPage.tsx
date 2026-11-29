@@ -20,7 +20,6 @@ import {
   PanelLeftOpen,
   Plus,
 } from 'lucide-react'
-import { AdminOnly } from '../components/AdminOnly'
 import { MapDetailCard } from '../components/map/MapDetailCard'
 import { MapPanel } from '../components/map/MapPanel'
 import { PlaceFormModal } from '../components/map/PlaceFormModal'
@@ -45,6 +44,7 @@ import {
 import type { MissionDraft, MissionView } from '../data/missions'
 import { useAchievements } from '../context/AchievementsContext'
 import { useAuth } from '../context/AuthContext'
+import { useMissionProposals } from '../context/MissionProposalsContext'
 import { useMissions } from '../context/MissionsContext'
 import { useToast } from '../context/ToastContext'
 import { playerMarkerIcon, mapMarkerIcon } from '../lib/leafletIcons'
@@ -168,6 +168,7 @@ export default function MapPage() {
     startMission,
     completeMission,
   } = useMissions()
+  const { proposeMission } = useMissionProposals()
   const { evaluateAchievements } = useAchievements()
   const { showMissionToast } = useToast()
 
@@ -457,6 +458,21 @@ export default function MapPage() {
     }
   }
 
+  async function handleMissionPropose(draft: MissionDraft) {
+    try {
+      await proposeMission(draft)
+      setMissionFormOpen(false)
+      setEditingMission(null)
+      showMapToast('Propuesta enviada a “Misiones por votar”.')
+    } catch (error) {
+      showMapToast(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos enviar la propuesta.',
+      )
+    }
+  }
+
   async function handleStart(mission: MissionView) {
     if (mapActionId) return
     setMapActionId(`start:${mission.id}`)
@@ -672,16 +688,14 @@ export default function MapPage() {
             <MapPinned size={14} strokeWidth={1.9} className="text-gold" />
             Añadir lugar
           </button>
-          <AdminOnly>
-            <button
-              type="button"
-              onClick={openCreateMission}
-              className="btn-gold h-10 px-3.5 text-[11.5px]"
-            >
-              <Plus size={14} strokeWidth={2.1} />
-              Añadir misión
-            </button>
-          </AdminOnly>
+          <button
+            type="button"
+            onClick={openCreateMission}
+            className="btn-gold h-10 px-3.5 text-[11.5px]"
+          >
+            <Plus size={14} strokeWidth={2.1} />
+            Proponer misión
+          </button>
         </div>
       </header>
 
@@ -853,6 +867,9 @@ export default function MapPage() {
           setEditingMission(null)
         }}
         onSubmit={(draft) => void handleMissionSubmit(draft)}
+        onPropose={(draft) => void handleMissionPropose(draft)}
+        canCreateDirect={isAdmin}
+        canPropose={!editingMission}
       />
 
       {toast && (
