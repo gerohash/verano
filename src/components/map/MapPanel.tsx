@@ -1,6 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
+  Camera,
   ChevronRight,
+  Eye,
+  EyeOff,
   Flag,
   Loader2,
   LocateFixed,
@@ -11,6 +14,11 @@ import {
   Zap,
 } from 'lucide-react'
 import { formatActivityRelativeTime } from '../../data/activity'
+import {
+  formatArchiveDate,
+  type ArchiveItem,
+} from '../../data/archive'
+import { getUser } from '../../data/users'
 import {
   MAP_PLACE_CATEGORIES,
   MISSION_MAP_CATEGORIES,
@@ -34,18 +42,23 @@ interface MapPanelProps {
   onClose: () => void
   missions: MissionView[]
   places: MapPlace[]
+  photos: ArchiveItem[]
+  photosVisible: boolean
   totalMissions: number
   totalPlaces: number
   players: MapPlayer[]
   currentProfileId: string | null
   selectedKind: 'mission' | 'place' | null
   selectedId: string | null
+  selectedPhotoId: string | null
   missionFilter: MissionMapFilter
   placeFilter: PlaceMapFilter
   onMissionFilter: (filter: MissionMapFilter) => void
   onPlaceFilter: (filter: PlaceMapFilter) => void
+  onTogglePhotos: () => void
   onFocusMission: (mission: MissionView) => void
   onFocusPlace: (place: MapPlace) => void
+  onFocusPhoto: (photo: ArchiveItem) => void
   onFocusPlayer: (player: MapPlayer) => void
   onShareLocation: () => void
   geoState: GeolocationStatus
@@ -235,23 +248,85 @@ function PlaceRow({
   )
 }
 
+function PhotoRow({
+  photo,
+  selected,
+  onFocus,
+}: {
+  photo: ArchiveItem
+  selected: boolean
+  onFocus: () => void
+}) {
+  const author = getUser(photo.authorId)
+
+  return (
+    <button
+      type="button"
+      onClick={onFocus}
+      className={cn(
+        'group flex w-full items-center gap-2.5 rounded-xl border px-2 py-2 text-left transition',
+        selected
+          ? 'border-[#ff2a85]/40 bg-[#ff2a85]/[0.07]'
+          : 'border-transparent hover:border-line/80 hover:bg-white/[0.03]',
+      )}
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/15 bg-[#111827] text-[#ff8abc]">
+        {photo.publicUrl ? (
+          <img
+            src={photo.publicUrl}
+            alt=""
+            className="h-full w-full object-cover"
+            draggable={false}
+          />
+        ) : (
+          <Camera size={15} strokeWidth={1.8} />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[11.5px] font-semibold text-white">
+          {photo.title}
+        </span>
+        <span className="mt-0.5 block truncate text-[9.5px] text-muted">
+          {author?.name ?? 'Alguien'} · {formatArchiveDate(photo.createdAt)}
+        </span>
+        {photo.locationLabel && (
+          <span className="mt-0.5 flex items-center gap-1 truncate text-[9px] text-[#ff8abc]/80">
+            <MapPin size={8} strokeWidth={2} />
+            {photo.locationLabel}
+          </span>
+        )}
+      </span>
+      <ChevronRight
+        size={13}
+        strokeWidth={1.8}
+        className="shrink-0 text-muted/40 transition group-hover:text-[#ff8abc]"
+      />
+    </button>
+  )
+}
+
 export function MapPanel({
   open,
   onClose,
   missions,
   places,
+  photos,
+  photosVisible,
   totalMissions,
   totalPlaces,
   players,
   currentProfileId,
   selectedKind,
   selectedId,
+  selectedPhotoId,
   missionFilter,
   placeFilter,
   onMissionFilter,
   onPlaceFilter,
+  onTogglePhotos,
   onFocusMission,
   onFocusPlace,
+  onFocusPhoto,
   onFocusPlayer,
   onShareLocation,
   geoState,
@@ -422,6 +497,61 @@ export function MapPanel({
                 {totalPlaces === 0
                   ? 'Añadí casas y spots para verlos acá.'
                   : 'No hay lugares para este filtro.'}
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="map-photos-heading"
+          className="mt-5 border-t border-line/60 pt-4"
+        >
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h3
+              id="map-photos-heading"
+              className="flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-fog"
+            >
+              <Camera size={11} strokeWidth={2} className="text-[#ff8abc]" />
+              Fotos / Recuerdos
+            </h3>
+            <button
+              type="button"
+              aria-pressed={photosVisible}
+              onClick={onTogglePhotos}
+              title={
+                photosVisible
+                  ? 'Ocultar las fotos del mapa'
+                  : 'Mostrar las fotos en el mapa'
+              }
+              className={cn(
+                'inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[8.5px] font-semibold uppercase tracking-[0.1em] transition',
+                photosVisible
+                  ? 'border-[#ff2a85]/35 bg-[#ff2a85]/10 text-[#ff8abc]'
+                  : 'border-line/70 bg-white/[0.02] text-muted hover:border-[#2a3648] hover:text-white',
+              )}
+            >
+              {photosVisible ? (
+                <Eye size={10} strokeWidth={2} />
+              ) : (
+                <EyeOff size={10} strokeWidth={2} />
+              )}
+              {photosVisible ? 'En mapa' : 'Ocultas'}
+            </button>
+          </div>
+
+          <div className="mt-2 space-y-0.5">
+            {photos.length > 0 ? (
+              photos.map((photo) => (
+                <PhotoRow
+                  key={photo.id}
+                  photo={photo}
+                  selected={selectedPhotoId === photo.id}
+                  onFocus={() => onFocusPhoto(photo)}
+                />
+              ))
+            ) : (
+              <p className="rounded-xl border border-dashed border-line/70 px-3 py-4 text-center text-[10px] leading-relaxed text-muted">
+                Subí una foto desde el mapa o el Archivo para verla acá.
               </p>
             )}
           </div>

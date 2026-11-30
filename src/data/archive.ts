@@ -22,6 +22,11 @@ export interface ArchiveDraft {
   fileSize: number
   /** Archivo real elegido en el modal, listo para subir a Storage. */
   file?: File
+  /** Coordenadas opcionales para mostrar la foto en el mapa. */
+  lat?: number
+  lng?: number
+  /** Referencia corta del lugar donde se sacó la foto. */
+  locationLabel?: string
 }
 
 export interface ArchiveItem extends Omit<ArchiveDraft, 'file'> {
@@ -32,6 +37,27 @@ export interface ArchiveItem extends Omit<ArchiveDraft, 'file'> {
   storagePath?: string
   /** URL firmada resuelta al cargar la galería. */
   publicUrl?: string
+}
+
+export interface ArchiveCoordinates {
+  lat: number
+  lng: number
+}
+
+/** Devuelve el punto del mapa solo cuando ambas coordenadas son válidas. */
+export function archiveLocation(
+  item: Pick<ArchiveItem, 'lat' | 'lng'>,
+): ArchiveCoordinates | null {
+  if (
+    typeof item.lat !== 'number' ||
+    typeof item.lng !== 'number' ||
+    !Number.isFinite(item.lat) ||
+    !Number.isFinite(item.lng)
+  ) {
+    return null
+  }
+
+  return { lat: item.lat, lng: item.lng }
 }
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']

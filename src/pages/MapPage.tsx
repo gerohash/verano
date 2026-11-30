@@ -14,17 +14,26 @@ import {
   useMap,
 } from 'react-leaflet'
 import {
+  Camera,
   CheckCircle2,
   LocateFixed,
   MapPinned,
   PanelLeftOpen,
   Plus,
 } from 'lucide-react'
+import { ArchivePreviewModal } from '../components/archive/ArchivePreviewModal'
+import { DeleteArchiveModal } from '../components/archive/DeleteArchiveModal'
 import { MapDetailCard } from '../components/map/MapDetailCard'
 import { MapPanel } from '../components/map/MapPanel'
+import { MapPhotoFormModal } from '../components/map/MapPhotoFormModal'
 import { PlaceFormModal } from '../components/map/PlaceFormModal'
 import { MissionFormModal } from '../components/missions/MissionFormModal'
 import { formatActivityRelativeTime } from '../data/activity'
+import {
+  archiveLocation,
+  type ArchiveDraft,
+  type ArchiveItem,
+} from '../data/archive'
 import {
   CIPOLLETTI_CENTER,
   CIPOLLETTI,
@@ -42,12 +51,19 @@ import {
   type PlaceMapFilter,
 } from '../data/map'
 import type { MissionDraft, MissionView } from '../data/missions'
+import { getUser } from '../data/users'
 import { useAchievements } from '../context/AchievementsContext'
+import { useArchive } from '../context/ArchiveContext'
 import { useAuth } from '../context/AuthContext'
 import { useMissionProposals } from '../context/MissionProposalsContext'
 import { useMissions } from '../context/MissionsContext'
 import { useToast } from '../context/ToastContext'
-import { playerMarkerIcon, mapMarkerIcon } from '../lib/leafletIcons'
+import { downloadArchiveItem } from '../lib/archiveDownload'
+import {
+  mapMarkerIcon,
+  photoMarkerIcon,
+  playerMarkerIcon,
+} from '../lib/leafletIcons'
 import { supabase } from '../lib/supabase'
 
 interface MapPlaceRow {
@@ -161,6 +177,7 @@ function geolocationErrorMessage(error: GeolocationPositionError): string {
 
 export default function MapPage() {
   const { user, isAdmin } = useAuth()
+  const { archive, addArchiveItem, deleteArchiveItem } = useArchive()
   const {
     missions,
     createMission,
@@ -182,6 +199,12 @@ export default function MapPage() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [placeFormOpen, setPlaceFormOpen] = useState(false)
   const [missionFormOpen, setMissionFormOpen] = useState(false)
+  const [photoFormOpen, setPhotoFormOpen] = useState(false)
+  const [photosVisible, setPhotosVisible] = useState(true)
+  const [focusedPhotoId, setFocusedPhotoId] = useState<string | null>(null)
+  const [previewPhotoId, setPreviewPhotoId] = useState<string | null>(null)
+  const [deletingPhoto, setDeletingPhoto] = useState<ArchiveItem | null>(null)
+  const [deletingPhotoBusy, setDeletingPhotoBusy] = useState(false)
   const [editingMission, setEditingMission] = useState<MissionView | null>(null)
   const [mapActionId, setMapActionId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -329,6 +352,27 @@ export default function MapPage() {
     [placeFilter, places],
   )
 
+  const photos = useMemo(
+    () =>
+      archive.filter(
+        (item) => item.type === 'Foto' && archiveLocation(item) !== null,
+      ),
+    [archive],
+  )
+
+  const previewPhoto = previewPhotoId
+    ? photos.find((photo) => photo.id === previewPhotoId) ?? null
+    : null
+
+  useEffect(() => {
+    if (focusedPhotoId && !photos.some((photo) => photo.id === focusedPhotoId)) {
+      setFocusedPhotoId(null)
+    }
+    if (previewPhotoId && !photos.some((photo) => photo.id === previewPhotoId)) {
+      setPreviewPhotoId(null)
+    }
+  }, [focusedPhotoId, photos, previewPhotoId])
+
   const selectedMission =
     selected?.kind === 'mission'
       ? filteredMissions.find((mission) => mission.id === selected.id) ?? null
@@ -351,6 +395,7 @@ export default function MapPage() {
   const focusMission = useCallback((mission: MissionView) => {
     if (mission.locationLat === null || mission.locationLng === null) return
     setSelected({ kind: 'mission', id: mission.id })
+    setFocusedPhotoId(null)
     setFlyTarget({
       lat: mission.locationLat,
       lng: mission.locationLng,
@@ -362,6 +407,7 @@ export default function MapPage() {
 
   const focusPlace = useCallback((place: MapPlace) => {
     setSelected({ kind: 'place', id: place.id })
+    setFocusedPhotoId(null)
     setFlyTarget({
       lat: place.lat,
       lng: place.lng,
@@ -373,6 +419,8 @@ export default function MapPage() {
 
   const focusPlayer = useCallback((player: MapPlayer) => {
     if (player.lat === null || player.lng === null) return
+    setSelected(null)
+    setFocusedPhotoId(null)
     setFlyTarget({
       lat: player.lat,
       lng: player.lng,
@@ -381,6 +429,106 @@ export default function MapPage() {
     })
     setPanelOpen(false)
   }, [])
+
+  const focusPhoto = useCallback((photo: ArchiveItem) => {
+    const point = archiveLocation(photo)
+    if (!point) return
+
+    setSelected(null)
+    setFocusedPhotoId(photo.id)
+    setPhotosVisible(true)
+    setFlyTarget({
+      lat: point.lat,
+      lng: point.lng,
+      nonce: Date.now(),
+      zoom: 17,
+    })
+    setPanelOpen(false)
+  }, [])
+
+  const openPhoto = useCallback(
+    (photo: ArchiveItem) => {
+      focusPhoto(photo)
+      setPreviewPhotoId(photo.id)
+    },
+    [focusPhoto],
+  )
+
+  function canDeletePhoto(item: ArchiveItem): boolean {
+    if (!user) return false
+    return isAdmin || item.authorId === user.id || item.authorId === user.profileId
+  }
+
+  async function handlePhotoSubmit(draft: ArchiveDraft) {
+    if (!user) throw new Error('No hay una sesión activa.')
+
+    const created = await addArchiveItem(draft, user.id)
+    setPhotoFormOpen(false)
+    setPhotosVisible(true)
+    showMapToast('Foto añadida al mapa y al Archivo.')
+
+    const point = archiveLocation(created)
+    if (point) {
+      setFocusedPhotoId(created.id)
+      setFlyTarget({
+        lat: point.lat,
+        lng: point.lng,
+        nonce: Date.now(),
+        zoom: 17,
+      })
+    }
+  }
+
+  async function handlePhotoDownload(item: ArchiveItem) {
+    try {
+      const result = await downloadArchiveItem(item, {
+        authorName: getUser(item.authorId)?.name,
+      })
+      showMapToast(
+        result === 'file'
+          ? 'Descarga iniciada.'
+          : 'Descarga de metadatos iniciada.',
+      )
+    } catch (error) {
+      showMapToast(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos descargar la foto.',
+      )
+    }
+  }
+
+  function requestDeletePhoto(item: ArchiveItem) {
+    if (!canDeletePhoto(item)) {
+      showMapToast(
+        'Solo el autor o el administrador puede eliminar este recuerdo.',
+      )
+      return
+    }
+
+    setPreviewPhotoId(null)
+    setDeletingPhoto(item)
+  }
+
+  async function handleConfirmDeletePhoto() {
+    if (!deletingPhoto || deletingPhotoBusy) return
+
+    setDeletingPhotoBusy(true)
+    try {
+      await deleteArchiveItem(deletingPhoto)
+      setDeletingPhoto(null)
+      setFocusedPhotoId(null)
+      showMapToast('Foto eliminada del mapa y del Archivo.')
+    } catch (error) {
+      showMapToast(
+        error instanceof Error
+          ? error.message
+          : 'No pudimos eliminar la foto.',
+      )
+    } finally {
+      setDeletingPhotoBusy(false)
+    }
+  }
 
   function openCreateMission() {
     setEditingMission(null)
@@ -682,6 +830,14 @@ export default function MapPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setPhotoFormOpen(true)}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#ff2a85]/30 bg-[#ff2a85]/[0.06] px-3.5 text-[11.5px] font-medium text-[#ffd1e6] transition hover:border-[#ff2a85]/55 hover:bg-[#ff2a85]/[0.12]"
+          >
+            <Camera size={14} strokeWidth={1.9} className="text-[#ff8abc]" />
+            Añadir foto
+          </button>
+          <button
+            type="button"
             onClick={() => setPlaceFormOpen(true)}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-line bg-[#0b101b] px-3.5 text-[11.5px] font-medium text-white transition hover:border-[#2a3648] hover:bg-[#111827]"
           >
@@ -755,6 +911,26 @@ export default function MapPage() {
             />
           ))}
 
+          {photosVisible &&
+            photos.map((photo) => {
+              const point = archiveLocation(photo)
+              if (!point) return null
+
+              return (
+                <Marker
+                  key={`photo-${photo.id}`}
+                  position={[point.lat, point.lng]}
+                  icon={photoMarkerIcon(photo)}
+                  title={photo.title}
+                  riseOnHover
+                  zIndexOffset={focusedPhotoId === photo.id ? 1250 : 900}
+                  eventHandlers={{
+                    click: () => openPhoto(photo),
+                  }}
+                />
+              )
+            })}
+
           {players.map((player) => {
             if (player.lat === null || player.lng === null) return null
             const isCurrent = player.profileId === currentProfileId
@@ -817,18 +993,23 @@ export default function MapPage() {
           onClose={() => setPanelOpen(false)}
           missions={filteredMissions}
           places={filteredPlaces}
+          photos={photos}
+          photosVisible={photosVisible}
           totalMissions={mapMissions.length}
           totalPlaces={places.length}
           players={players}
           currentProfileId={currentProfileId}
           selectedKind={selectedKind}
           selectedId={selectedId}
+          selectedPhotoId={focusedPhotoId}
           missionFilter={missionFilter}
           placeFilter={placeFilter}
           onMissionFilter={setMissionFilter}
           onPlaceFilter={setPlaceFilter}
+          onTogglePhotos={() => setPhotosVisible((current) => !current)}
           onFocusMission={focusMission}
           onFocusPlace={focusPlace}
+          onFocusPhoto={focusPhoto}
           onFocusPlayer={focusPlayer}
           onShareLocation={startLocationWatch}
           geoState={geoState}
@@ -870,6 +1051,33 @@ export default function MapPage() {
         onPropose={(draft) => void handleMissionPropose(draft)}
         canCreateDirect={isAdmin}
         canPropose={!editingMission}
+      />
+
+      <MapPhotoFormModal
+        open={photoFormOpen}
+        onClose={() => setPhotoFormOpen(false)}
+        onSubmit={handlePhotoSubmit}
+      />
+
+      <ArchivePreviewModal
+        item={previewPhoto}
+        author={previewPhoto ? getUser(previewPhoto.authorId) : undefined}
+        onClose={() => setPreviewPhotoId(null)}
+        onDownload={(item) => void handlePhotoDownload(item)}
+        onDelete={
+          previewPhoto && canDeletePhoto(previewPhoto)
+            ? requestDeletePhoto
+            : undefined
+        }
+      />
+
+      <DeleteArchiveModal
+        item={deletingPhoto}
+        busy={deletingPhotoBusy}
+        onClose={() => {
+          if (!deletingPhotoBusy) setDeletingPhoto(null)
+        }}
+        onConfirm={() => void handleConfirmDeletePhoto()}
       />
 
       {toast && (

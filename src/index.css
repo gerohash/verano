@@ -402,6 +402,76 @@
   }
 }
 
+/* Marcadores circulares de fotos del Archivo */
+.map-photo-icon {
+  border: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+
+.map-photo-marker {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 52px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+
+.map-photo-marker__circle {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  border-radius: 9999px;
+  background: #111827;
+  box-shadow:
+    0 0 0 2px rgba(236, 72, 153, 0.8),
+    0 4px 14px rgba(0, 0, 0, 0.65);
+  transition: transform 160ms ease;
+}
+
+.map-photo-marker:hover .map-photo-marker__circle {
+  transform: scale(1.1);
+}
+
+.map-photo-marker__circle img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.map-photo-marker__fallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: #ff8abc;
+}
+
+.map-photo-marker__fallback svg {
+  width: 18px;
+  height: 18px;
+}
+
+.map-photo-marker__tail {
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid rgba(236, 72, 153, 0.8);
+  border-bottom: 2px solid rgba(236, 72, 153, 0.8);
+  background: #ffffff;
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.4);
+}
+
 .map-player-tooltip {
   background: rgba(7, 10, 18, 0.92) !important;
   border: 1px solid rgba(67, 27, 92, 0.75) !important;

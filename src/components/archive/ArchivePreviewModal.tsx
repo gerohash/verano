@@ -1,4 +1,4 @@
-import { AlertCircle, Camera, Download, Film, Trash2, X } from 'lucide-react'
+import { AlertCircle, Camera, Download, Film, MapPin, Trash2, X } from 'lucide-react'
 import {
   formatArchiveFullDate,
   formatFileSize,
@@ -138,6 +138,14 @@ export function ArchivePreviewModal({
             <span className="rounded-full border border-line bg-[#111622] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em] text-muted">
               {formatFileSize(item.fileSize)}
             </span>
+            {(item.locationLabel ||
+              (typeof item.lat === 'number' &&
+                typeof item.lng === 'number')) && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ff2a85]/25 bg-[#ff2a85]/[0.08] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em] text-[#ff8abc]">
+                <MapPin size={10} strokeWidth={1.9} />
+                {item.locationLabel || 'En el mapa'}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

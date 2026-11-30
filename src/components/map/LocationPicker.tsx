@@ -23,6 +23,8 @@ interface LocationPickerProps {
   icon: MapIconFile
   onPick: (lat: number, lng: number) => void
   className?: string
+  /** Se incrementa para centrar el mini-mapa en un punto externo (GPS). */
+  focusNonce?: number
 }
 
 function ClickHandler({
@@ -49,12 +51,35 @@ function MapResizer() {
   return null
 }
 
+function FocusPoint({
+  lat,
+  lng,
+  nonce,
+}: {
+  lat: number | null
+  lng: number | null
+  nonce?: number
+}) {
+  const map = useMap()
+
+  useEffect(() => {
+    if (!nonce || lat === null || lng === null) return
+    map.flyTo([lat, lng], Math.max(map.getZoom(), 16), {
+      duration: 0.8,
+      easeLinearity: 0.22,
+    })
+  }, [lat, lng, map, nonce])
+
+  return null
+}
+
 export function LocationPicker({
   lat,
   lng,
   icon,
   onPick,
   className,
+  focusNonce,
 }: LocationPickerProps) {
   const point =
     lat !== null && lng !== null ? { lat, lng } : null
@@ -84,6 +109,7 @@ export function LocationPicker({
         />
         <ClickHandler onPick={onPick} />
         <MapResizer />
+        <FocusPoint lat={lat} lng={lng} nonce={focusNonce} />
         {point && (
           <Marker
             position={[point.lat, point.lng]}

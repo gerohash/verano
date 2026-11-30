@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Camera, Film, Upload, UploadCloud, X } from 'lucide-react'
+import { Camera, Film, MapPin, Upload, UploadCloud, X } from 'lucide-react'
 import {
   ARCHIVE_CATEGORIES,
   formatFileSize,
@@ -9,6 +9,7 @@ import {
 } from '../../data/archive'
 import { cn } from '../../lib/cn'
 import { isAllowedMediaType } from '../../lib/supabaseMedia'
+import { PhotoLocationPicker } from '../map/PhotoLocationPicker'
 import { ModalShell } from '../ui/ModalShell'
 import { ARCHIVE_CATEGORY_VISUALS } from './archiveMeta'
 
@@ -36,6 +37,10 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
   const [dragActive, setDragActive] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [locationEnabled, setLocationEnabled] = useState(false)
+  const [lat, setLat] = useState<number | null>(null)
+  const [lng, setLng] = useState<number | null>(null)
+  const [locationLabel, setLocationLabel] = useState('')
 
   useEffect(() => {
     if (!open) return
@@ -46,6 +51,10 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
     setDragActive(false)
     setSubmitting(false)
     setFormError(null)
+    setLocationEnabled(false)
+    setLat(null)
+    setLng(null)
+    setLocationLabel('')
   }, [open])
 
   function handleFile(file: File | undefined) {
@@ -73,6 +82,7 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
       mimeType: file.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
     })
     setType(isVideo ? 'Video' : 'Foto')
+    if (isVideo) setLocationEnabled(false)
     setFormError(null)
 
     if (!title.trim()) {
@@ -100,6 +110,14 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
       return
     }
 
+    const withLocation = type === 'Foto' && locationEnabled
+    if (withLocation && (lat === null || lng === null)) {
+      setFormError(
+        'Marcá el punto en el mapa o usá “Mi ubicación actual” para ubicar la foto.',
+      )
+      return
+    }
+
     setSubmitting(true)
     try {
       await onSubmit({
@@ -110,6 +128,13 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
         mimeType: selectedFile.mimeType,
         fileSize: selectedFile.size,
         file: selectedFile.file,
+        ...(withLocation && lat !== null && lng !== null
+          ? {
+              lat,
+              lng,
+              locationLabel: locationLabel.trim() || 'Cipolletti',
+            }
+          : {}),
       })
     } catch (error) {
       setFormError(
@@ -245,7 +270,10 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
                         name="archive-media-type"
                         value={option}
                         checked={active}
-                        onChange={() => setType(option)}
+                        onChange={() => {
+                          setType(option)
+                          if (option === 'Video') setLocationEnabled(false)
+                        }}
                         className="sr-only"
                       />
                       <span
@@ -336,6 +364,52 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
                 })}
               </div>
             </fieldset>
+
+            {type === 'Foto' && (
+              <section className="rounded-xl border border-line/80 bg-[#0b101b] p-3.5">
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={locationEnabled}
+                    onChange={(event) => {
+                      setLocationEnabled(event.target.checked)
+                      if (!event.target.checked) {
+                        setLat(null)
+                        setLng(null)
+                        setLocationLabel('')
+                      }
+                    }}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#e5c158]"
+                  />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-[12px] font-medium text-white">
+                      <MapPin size={12} strokeWidth={2} className="text-gold" />
+                      Marcar ubicación en el mapa de Cipolletti
+                    </span>
+                    <span className="mt-0.5 block text-[10px] leading-relaxed text-muted">
+                      Opcional. Si la activás, la foto también aparece como
+                      recuerdo en el mapa.
+                    </span>
+                  </span>
+                </label>
+
+                {locationEnabled && (
+                  <div className="mt-3 border-t border-line/60 pt-3">
+                    <PhotoLocationPicker
+                      lat={lat}
+                      lng={lng}
+                      locationLabel={locationLabel}
+                      onPick={(nextLat, nextLng) => {
+                        setLat(nextLat)
+                        setLng(nextLng)
+                        setFormError(null)
+                      }}
+                      onLocationLabelChange={setLocationLabel}
+                    />
+                  </div>
+                )}
+              </section>
+            )}
 
             <p className="rounded-lg border border-line/80 bg-[#0b101b] px-3 py-2.5 text-[9.5px] leading-relaxed text-muted">
               El archivo se sube al bucket privado <span className="text-fog">archive</span> de
