@@ -22,6 +22,7 @@ import { getUser } from '../../data/users'
 import {
   MAP_PLACE_CATEGORIES,
   MISSION_MAP_CATEGORIES,
+  defaultMapIconForCategory,
   mapCategoryForMission,
   mapIconOption,
   mapIconSrc,
@@ -258,6 +259,8 @@ function PhotoRow({
   onFocus: () => void
 }) {
   const author = getUser(photo.authorId)
+  const mapIcon = defaultMapIconForCategory(photo.category)
+  const mapOption = mapIconOption(mapIcon)
 
   return (
     <button
@@ -266,28 +269,61 @@ function PhotoRow({
       className={cn(
         'group flex w-full items-center gap-2.5 rounded-xl border px-2 py-2 text-left transition',
         selected
-          ? 'border-[#ff2a85]/40 bg-[#ff2a85]/[0.07]'
+          ? 'bg-white/[0.035]'
           : 'border-transparent hover:border-line/80 hover:bg-white/[0.03]',
       )}
+      style={
+        selected
+          ? {
+              borderColor: `${mapOption.color}66`,
+              backgroundColor: `${mapOption.color}12`,
+            }
+          : undefined
+      }
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/15 bg-[#111827] text-[#ff8abc]">
-        {photo.publicUrl ? (
+      <span
+        className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-[#111827] text-[#ff8abc]"
+        style={{
+          borderColor: `${mapOption.color}80`,
+          boxShadow: `0 0 0 1px ${mapOption.color}20`,
+        }}
+      >
+        <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[6px]">
+          {photo.publicUrl ? (
+            <img
+              src={photo.publicUrl}
+              alt=""
+              className="h-full w-full object-cover"
+              draggable={false}
+            />
+          ) : (
+            <Camera size={15} strokeWidth={1.8} />
+          )}
+        </span>
+        <span
+          className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 bg-[#070a12]"
+          style={{
+            borderColor: mapOption.color,
+            boxShadow: `0 0 8px ${mapOption.color}66`,
+          }}
+          title={photo.category}
+        >
           <img
-            src={photo.publicUrl}
+            src={mapIconSrc(mapIcon)}
             alt=""
-            className="h-full w-full object-cover"
+            className="h-3 w-3 object-contain"
             draggable={false}
           />
-        ) : (
-          <Camera size={15} strokeWidth={1.8} />
-        )}
+        </span>
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[11.5px] font-semibold text-white">
           {photo.title}
         </span>
         <span className="mt-0.5 block truncate text-[9.5px] text-muted">
-          {author?.name ?? 'Alguien'} · {formatArchiveDate(photo.createdAt)}
+          {author?.name ?? 'Alguien'} ·{' '}
+          <span style={{ color: mapOption.color }}>{photo.category}</span> ·{' '}
+          {formatArchiveDate(photo.createdAt)}
         </span>
         {photo.locationLabel && (
           <span className="mt-0.5 flex items-center gap-1 truncate text-[9px] text-[#ff8abc]/80">

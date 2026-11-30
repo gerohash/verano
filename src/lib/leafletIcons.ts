@@ -1,5 +1,8 @@
 import { divIcon, icon, type DivIcon, type Icon } from 'leaflet'
 import {
+  defaultMapIconForCategory,
+  mapIconOption,
+  mapIconSrc,
   normalizeMapIcon,
   type MapIconFile,
   type MapPlayer,
@@ -64,6 +67,7 @@ interface PhotoMarkerSource {
   id: string
   title: string
   publicUrl?: string
+  category: string
 }
 
 const PHOTO_FALLBACK = `
@@ -75,21 +79,32 @@ const PHOTO_FALLBACK = `
   </span>
 `
 
-/** Marcador circular con la miniatura de una foto del Archivo. */
+/** Marcador circular con la miniatura y el ícono de categoría de una foto. */
 export function photoMarkerIcon(photo: PhotoMarkerSource): DivIcon {
-  const key = `${photo.id}:${photo.publicUrl ?? ''}`
+  const iconFile = defaultMapIconForCategory(photo.category)
+  const option = mapIconOption(iconFile)
+  const key = `${photo.id}:${photo.publicUrl ?? ''}:${iconFile}`
   const cached = photoIcons.get(key)
   if (cached) return cached
 
   const image = photo.publicUrl
     ? `<img src="${escapeHtml(photo.publicUrl)}" alt="${escapeHtml(photo.title)}" draggable="false" />`
     : PHOTO_FALLBACK
+  const accent = escapeHtml(option.color)
+  const badgeSrc = escapeHtml(mapIconSrc(iconFile))
 
   const next = divIcon({
     className: 'map-photo-icon',
     html: `
-      <div class="map-photo-marker">
+      <div class="map-photo-marker" style="--photo-accent: ${accent}">
         <span class="map-photo-marker__circle">${image}</span>
+        <span
+          class="map-photo-marker__badge"
+          style="border-color: ${accent}; box-shadow: 0 0 8px ${accent}66;"
+          title="${escapeHtml(photo.category)}"
+        >
+          <img src="${badgeSrc}" alt="" draggable="false" />
+        </span>
         <span class="map-photo-marker__tail" aria-hidden="true"></span>
       </div>
     `,

@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Loader2, LocateFixed, MapPin } from 'lucide-react'
 import { LocationPicker } from './LocationPicker'
+import type { MapIconFile } from '../../data/map'
 import { cn } from '../../lib/cn'
 
 interface PhotoLocationPickerProps {
   lat: number | null
   lng: number | null
   locationLabel: string
+  /** Ícono del pin según la categoría de la foto. */
+  icon?: MapIconFile
   onPick: (lat: number, lng: number) => void
   onLocationLabelChange: (label: string) => void
   className?: string
@@ -36,6 +39,7 @@ export function PhotoLocationPicker({
   lat,
   lng,
   locationLabel,
+  icon = '2.png',
   onPick,
   onLocationLabelChange,
   className,
@@ -99,7 +103,7 @@ export function PhotoLocationPicker({
       <LocationPicker
         lat={lat}
         lng={lng}
-        icon="2.png"
+        icon={icon}
         focusNonce={focusNonce}
         onPick={(nextLat, nextLng) => {
           setLocationError(null)

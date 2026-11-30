@@ -6,6 +6,11 @@ import {
   type ArchiveCategory,
   type ArchiveDraft,
 } from '../../data/archive'
+import {
+  defaultMapIconForCategory,
+  mapIconOption,
+  mapIconSrc,
+} from '../../data/map'
 import { cn } from '../../lib/cn'
 import { isAllowedMediaType } from '../../lib/supabaseMedia'
 import { ModalShell } from '../ui/ModalShell'
@@ -34,6 +39,9 @@ export function MapPhotoFormModal({
   const [dragActive, setDragActive] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+
+  const mapIcon = defaultMapIconForCategory(category)
+  const mapOption = mapIconOption(mapIcon)
 
   const previewUrl = useMemo(
     () => (selectedFile ? URL.createObjectURL(selectedFile) : null),
@@ -252,9 +260,27 @@ export function MapPhotoFormModal({
             </div>
 
             <div>
-              <label htmlFor="map-photo-category" className="eyebrow mb-2 block">
-                Etiqueta / categoría
-              </label>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <label htmlFor="map-photo-category" className="eyebrow block">
+                  Etiqueta / categoría
+                </label>
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-medium"
+                  style={{
+                    color: mapOption.color,
+                    borderColor: `${mapOption.color}40`,
+                    backgroundColor: `${mapOption.color}12`,
+                  }}
+                >
+                  <img
+                    src={mapIconSrc(mapIcon)}
+                    alt=""
+                    className="h-3.5 w-3.5 object-contain"
+                    draggable={false}
+                  />
+                  Mapa · {mapOption.label}
+                </span>
+              </div>
               <select
                 id="map-photo-category"
                 value={category}
@@ -283,6 +309,7 @@ export function MapPhotoFormModal({
                 lat={lat}
                 lng={lng}
                 locationLabel={locationLabel}
+                icon={mapIcon}
                 onPick={(nextLat, nextLng) => {
                   setLat(nextLat)
                   setLng(nextLng)

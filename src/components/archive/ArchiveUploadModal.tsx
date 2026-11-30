@@ -7,6 +7,11 @@ import {
   type ArchiveDraft,
   type ArchiveMediaType,
 } from '../../data/archive'
+import {
+  defaultMapIconForCategory,
+  mapIconOption,
+  mapIconSrc,
+} from '../../data/map'
 import { cn } from '../../lib/cn'
 import { isAllowedMediaType } from '../../lib/supabaseMedia'
 import { PhotoLocationPicker } from '../map/PhotoLocationPicker'
@@ -41,6 +46,9 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
   const [lat, setLat] = useState<number | null>(null)
   const [lng, setLng] = useState<number | null>(null)
   const [locationLabel, setLocationLabel] = useState('')
+
+  const photoMapIcon = defaultMapIconForCategory(category)
+  const photoMapOption = mapIconOption(photoMapIcon)
 
   useEffect(() => {
     if (!open) return
@@ -367,6 +375,28 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
 
             {type === 'Foto' && (
               <section className="rounded-xl border border-line/80 bg-[#0b101b] p-3.5">
+                <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-line/60 bg-[#070a12] px-2.5 py-2">
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
+                    Ícono en el mapa
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-medium"
+                    style={{
+                      color: photoMapOption.color,
+                      borderColor: `${photoMapOption.color}40`,
+                      backgroundColor: `${photoMapOption.color}12`,
+                    }}
+                  >
+                    <img
+                      src={mapIconSrc(photoMapIcon)}
+                      alt=""
+                      className="h-4 w-4 object-contain"
+                      draggable={false}
+                    />
+                    {photoMapOption.label}
+                  </span>
+                </div>
+
                 <label className="flex cursor-pointer items-start gap-2.5">
                   <input
                     type="checkbox"
@@ -399,6 +429,7 @@ export function ArchiveUploadModal({ open, onClose, onSubmit }: ArchiveUploadMod
                       lat={lat}
                       lng={lng}
                       locationLabel={locationLabel}
+                      icon={photoMapIcon}
                       onPick={(nextLat, nextLng) => {
                         setLat(nextLat)
                         setLng(nextLng)

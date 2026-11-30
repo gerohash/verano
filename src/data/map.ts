@@ -124,37 +124,166 @@ export function mapIconSrc(value: unknown): string {
   return `/map-icons/${normalizeMapIcon(value)}`
 }
 
+/**
+ * Normaliza nombres y sinónimos de categorías del Archivo y de las misiones.
+ * No distingue mayúsculas, tildes, guiones ni espacios de más.
+ */
+function categoryKey(category: string): string {
+  return category
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
 export function defaultMapIconForCategory(category: string): MapIconFile {
-  switch (category) {
-    case 'Dinero':
+  switch (categoryKey(category)) {
+    case 'dinero':
+    case 'plata':
+    case 'ahorro':
+    case 'ahorros':
+    case 'finanzas':
+    case 'guita':
       return '1.png'
-    case 'Cultura':
+
+    case 'cultura':
+    case 'arte':
+    case 'musica':
+    case 'libros':
+    case 'lectura':
       return '3.png'
-    case 'Deportes':
-    case 'Deporte':
+
+    case 'deporte':
+    case 'deportes':
+    case 'gym':
+    case 'gimnasio':
+    case 'futbol':
+    case 'entrenamiento':
       return '4.png'
-    case 'Fiesta':
+
+    case 'joda':
+    case 'jodas':
+    case 'fiesta':
+    case 'fiestas':
+    case 'salida':
+    case 'salidas':
+    case 'noche':
+    case 'boliche':
+    case 'previa':
+    case 'previas':
+    case 'bar':
       return '5.png'
-    case 'Aventuras':
-    case 'Aventura':
+
+    case 'casa nuestra':
+    case 'nuestra casa':
+    case 'casa de los pibes':
+    case 'casa de gero':
+    case 'casa de tomi':
+    case 'casa de nico':
+    case 'casa de mateo':
+    case 'cocina':
+    case 'comida':
+    case 'asado':
+    case 'asados':
+      return '6.png'
+
+    case 'casa de amigos':
+    case 'casa de amigo':
+    case 'casa amigos':
+    case 'casa de un amigo':
+    case 'otro':
+    case 'otros':
+    case 'otra':
+    case 'otras':
+    case 'varios':
+      return '7.png'
+
+    case 'aventura':
+    case 'aventuras':
+    case 'viaje':
+    case 'viajes':
+    case 'excursion':
+    case 'excursiones':
+    case 'explorar':
       return '2.png'
+
     default:
       return '2.png'
   }
 }
 
-function missionCategoryToMapCategory(category: string): MapCategory {
-  switch (category) {
-    case 'Dinero':
+export function missionCategoryToMapCategory(category: string): MapIconKind {
+  switch (categoryKey(category)) {
+    case 'dinero':
+    case 'plata':
+    case 'ahorro':
+    case 'ahorros':
+    case 'finanzas':
+    case 'guita':
       return 'Dinero'
-    case 'Cultura':
+
+    case 'cultura':
+    case 'arte':
+    case 'musica':
+    case 'libros':
+    case 'lectura':
       return 'Cultura'
-    case 'Deportes':
-    case 'Deporte':
+
+    case 'deporte':
+    case 'deportes':
+    case 'gym':
+    case 'gimnasio':
+    case 'futbol':
+    case 'entrenamiento':
       return 'Deporte'
-    case 'Aventuras':
-    case 'Aventura':
+
+    case 'joda':
+    case 'jodas':
+    case 'fiesta':
+    case 'fiestas':
+    case 'salida':
+    case 'salidas':
+    case 'noche':
+    case 'boliche':
+    case 'previa':
+    case 'previas':
+    case 'bar':
+      return 'Fiesta'
+
+    case 'casa nuestra':
+    case 'nuestra casa':
+    case 'casa de los pibes':
+    case 'casa de gero':
+    case 'casa de tomi':
+    case 'casa de nico':
+    case 'casa de mateo':
+    case 'cocina':
+    case 'comida':
+    case 'asado':
+    case 'asados':
+      return 'Casa nuestra'
+
+    case 'casa de amigos':
+    case 'casa de amigo':
+    case 'casa amigos':
+    case 'casa de un amigo':
+    case 'otro':
+    case 'otros':
+    case 'otra':
+    case 'otras':
+    case 'varios':
+      return 'Casa de amigos'
+
+    case 'aventura':
+    case 'aventuras':
+    case 'viaje':
+    case 'viajes':
+    case 'excursion':
+    case 'excursiones':
+    case 'explorar':
       return 'Aventura'
+
     default:
       return 'Aventura'
   }
@@ -167,7 +296,7 @@ function missionCategoryToMapCategory(category: string): MapCategory {
 export function mapCategoryForMission(input: {
   mapIcon?: string | null
   category: string
-}): MapCategory {
+}): MapIconKind {
   const option = mapIconOption(input.mapIcon)
   if (isMapCategory(option.category)) return option.category
   return missionCategoryToMapCategory(input.category)

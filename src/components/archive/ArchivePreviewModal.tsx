@@ -4,10 +4,14 @@ import {
   formatFileSize,
   type ArchiveItem,
 } from '../../data/archive'
+import {
+  defaultMapIconForCategory,
+  mapIconOption,
+  mapIconSrc,
+} from '../../data/map'
 import type { User } from '../../data/users'
 import { Avatar } from '../ui/Avatar'
 import { ModalShell } from '../ui/ModalShell'
-import { ARCHIVE_CATEGORY_VISUALS } from './archiveMeta'
 
 interface ArchivePreviewModalProps {
   item: ArchiveItem | null
@@ -27,8 +31,8 @@ export function ArchivePreviewModal({
 }: ArchivePreviewModalProps) {
   if (!item) return null
 
-  const category = ARCHIVE_CATEGORY_VISUALS[item.category]
-  const CategoryIcon = category.icon
+  const mapIcon = defaultMapIconForCategory(item.category)
+  const mapOption = mapIconOption(mapIcon)
   const isVideo = item.type === 'Video' || item.mimeType.startsWith('video/')
   const TypeIcon = isVideo ? Film : Camera
   const extension = item.fileName.split('.').pop()?.toUpperCase() ?? item.type
@@ -120,12 +124,17 @@ export function ArchivePreviewModal({
             <span
               className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em]"
               style={{
-                color: category.tone,
-                borderColor: `${category.tone}30`,
-                backgroundColor: `${category.tone}0d`,
+                color: mapOption.color,
+                borderColor: `${mapOption.color}40`,
+                backgroundColor: `${mapOption.color}12`,
               }}
             >
-              <CategoryIcon size={10} strokeWidth={1.9} />
+              <img
+                src={mapIconSrc(mapIcon)}
+                alt=""
+                className="h-3.5 w-3.5 object-contain"
+                draggable={false}
+              />
               {item.category}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-[#111622] px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.14em] text-fog">
