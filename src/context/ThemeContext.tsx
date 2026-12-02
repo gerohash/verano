@@ -44,7 +44,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const themeColor = document.querySelector<HTMLMetaElement>(
       'meta[name="theme-color"]',
     )
-    themeColor?.setAttribute('content', theme === 'gta6' ? '#080412' : '#0b0f19')
+    themeColor?.setAttribute('content', '#080412')
 
     try {
       window.localStorage.setItem(STORAGE_KEY, theme)
