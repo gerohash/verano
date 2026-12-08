@@ -5,6 +5,7 @@ import {
   Pencil,
   Play,
   Star,
+  Swords,
   UsersRound,
   UserRound,
   X,
@@ -95,16 +96,20 @@ export function MapDetailCard({
             </p>
             {mission && (
               <span className="shrink-0 rounded-full border border-line/80 bg-white/[0.03] px-1.5 py-0.5 text-[8px] font-medium normal-case tracking-normal text-fog">
-                {mission.assignedTo ? (
+                {mission.isDuo ? (
+                  <Swords className="mr-1 inline" size={8} />
+                ) : mission.assignedTo ? (
                   <UserRound className="mr-1 inline" size={8} />
                 ) : mission.isGroup ? (
                   <UsersRound className="mr-1 inline" size={8} />
                 ) : null}
-                {mission.assignedTo
-                  ? 'Personal'
-                  : mission.isGroup
-                    ? 'Grupal'
-                    : 'Individual'}
+                {mission.isDuo
+                  ? 'Dupla 2v2'
+                  : mission.assignedTo
+                    ? 'Personal'
+                    : mission.isGroup
+                      ? 'Grupal'
+                      : 'Individual'}
               </span>
             )}
           </div>

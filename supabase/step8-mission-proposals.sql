@@ -12,9 +12,11 @@ create table if not exists public.mission_proposals (
   category text not null check (category in ('Cultura', 'Deportes', 'Dinero', 'Aventuras')),
   type text not null default 'Secundaria' check (type in ('Principal', 'Secundaria', 'Espontánea')),
   is_group boolean not null default false,
+  is_duo boolean not null default false,
   points integer not null default 0 check (points >= 0),
   xp integer not null default 0 check (xp >= 0),
   assigned_to uuid references public.profiles(id) on delete set null,
+  assigned_user_ids text[],
   requires_validation boolean not null default false,
   image_url text,
   lat double precision,
@@ -33,9 +35,11 @@ alter table public.mission_proposals
   add column if not exists category text,
   add column if not exists type text not null default 'Secundaria',
   add column if not exists is_group boolean not null default false,
+  add column if not exists is_duo boolean not null default false,
   add column if not exists points integer not null default 0,
   add column if not exists xp integer not null default 0,
   add column if not exists assigned_to uuid references public.profiles(id) on delete set null,
+  add column if not exists assigned_user_ids text[],
   add column if not exists requires_validation boolean not null default false,
   add column if not exists image_url text,
   add column if not exists lat double precision,
@@ -45,6 +49,16 @@ alter table public.mission_proposals
   add column if not exists created_by uuid references public.profiles(id) on delete set null,
   add column if not exists created_at timestamptz not null default now(),
   add column if not exists votes jsonb not null default '{}'::jsonb;
+
+update public.mission_proposals p
+set assigned_user_ids = array[profile.slug]
+from public.profiles profile
+where p.assigned_to = profile.id
+  and not p.is_group
+  and (
+    p.assigned_user_ids is null
+    or cardinality(p.assigned_user_ids) = 0
+  );
 
 update public.mission_proposals
 set votes = '{}'::jsonb
@@ -207,7 +221,7 @@ begin
   end if;
 
   v_icon := case
-    when v_proposal.is_group then 'users'
+    when v_proposal.is_group or v_proposal.is_duo then 'users'
     when v_proposal.category = 'Cultura' then 'book'
     when v_proposal.category = 'Deportes' then 'bike'
     when v_proposal.category = 'Dinero' then 'piggy'
@@ -221,9 +235,11 @@ begin
     category,
     type,
     is_group,
+    is_duo,
     points,
     xp,
     assigned_to,
+    assigned_user_ids,
     requires_validation,
     cover_url,
     icon,
@@ -239,9 +255,11 @@ begin
     v_proposal.category,
     coalesce(v_proposal.type, 'Secundaria'),
     v_proposal.is_group,
+    v_proposal.is_duo,
     v_proposal.points,
     v_proposal.xp,
     v_proposal.assigned_to,
+    v_proposal.assigned_user_ids,
     v_proposal.requires_validation,
     v_proposal.image_url,
     v_icon,

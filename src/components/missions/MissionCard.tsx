@@ -7,14 +7,22 @@ import {
   Play,
   ShieldCheck,
   Star,
+  Swords,
   UserRound,
   UsersRound,
   Zap,
 } from 'lucide-react'
-import { resolveMissionForUser, type MissionView } from '../../data/missions'
+import {
+  getMissionAssignedMembers,
+  isMissionAssignedToUser,
+  isMissionForEveryone,
+  resolveMissionForUser,
+  type MissionView,
+} from '../../data/missions'
 import { useAuth } from '../../context/AuthContext'
 import { cn } from '../../lib/cn'
 import { AdminOnly } from '../AdminOnly'
+import { Avatar } from '../ui/Avatar'
 import { ProgressBar } from '../ui/ProgressBar'
 import { StatusPill } from '../ui/StatusPill'
 import { MissionCover } from './MissionCover'
@@ -42,10 +50,13 @@ export function MissionCard({
   finishing,
   approvingKey,
 }: MissionCardProps) {
-  const { user } = useAuth()
+  const { user, users } = useAuth()
   const currentProfileId = user?.profileId ?? null
-  const isAssignedToMe = !mission.assignedTo || mission.assignedTo === currentProfileId
+  const isAssignedToMe = isMissionAssignedToUser(mission, user?.id, users)
   const isForeignPersonal = Boolean(mission.assignedTo) && !isAssignedToMe
+  const assignedMembers = getMissionAssignedMembers(mission, users)
+  const forEveryone = isMissionForEveryone(mission, users)
+  const assignedNames = assignedMembers.map((member) => member.name).join(' + ')
   const displayMission = isForeignPersonal
     ? resolveMissionForUser(mission, mission.assignedToSlug)
     : mission
@@ -80,10 +91,10 @@ export function MissionCard({
         </span>
 
         <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
-          {isForeignPersonal ? (
+          {!isAssignedToMe ? (
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-[#161d2a] px-2.5 py-1 text-[10.5px] font-medium text-fog">
               <Lock size={10} strokeWidth={2} />
-              Exclusiva
+              {isForeignPersonal ? 'Exclusiva' : 'No asignada a mí'}
             </span>
           ) : (
             <StatusPill status={displayStatus} />
@@ -101,18 +112,24 @@ export function MissionCard({
           <span>{mission.type}</span>
 
           <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-line/80 bg-white/[0.02] px-2 py-0.5 text-[9px] font-medium normal-case tracking-normal text-fog">
-            {mission.assignedTo ? (
+            {mission.isDuo ? (
+              <Swords size={10} strokeWidth={1.9} />
+            ) : mission.assignedTo ? (
               <UserRound size={10} strokeWidth={1.9} />
             ) : mission.isGroup ? (
               <UsersRound size={10} strokeWidth={1.9} />
             ) : (
               <UserRound size={10} strokeWidth={1.9} />
             )}
-            {mission.assignedTo
-              ? `Para ${assignedName}`
-              : mission.isGroup
-                ? 'Grupal'
-                : 'Individual'}
+            {mission.isDuo
+              ? 'Dupla 2v2'
+              : mission.assignedTo
+                ? `Para ${assignedName}`
+                : mission.isGroup
+                  ? 'Grupal'
+                  : forEveryone
+                    ? 'Individual'
+                    : `${assignedMembers.length} asignados`}
           </span>
         </div>
 
@@ -122,6 +139,27 @@ export function MissionCard({
         <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-muted">
           {mission.description}
         </p>
+
+        {!forEveryone && assignedMembers.length > 0 && (
+          <div className="mt-3 flex min-w-0 items-center gap-2 rounded-lg border border-line/70 bg-white/[0.015] px-2.5 py-2">
+            <span className="shrink-0 text-[8.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+              Asignada a
+            </span>
+            <span className="flex shrink-0 items-center -space-x-1.5">
+              {assignedMembers.map((member) => (
+                <Avatar
+                  key={member.id}
+                  user={member}
+                  size="xs"
+                  className="ring-2 ring-panel"
+                />
+              ))}
+            </span>
+            <span className="min-w-0 truncate text-[10.5px] text-fog">
+              {assignedNames}
+            </span>
+          </div>
+        )}
 
         {mission.requiresValidation && (
           <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-gold/15 bg-gold/[0.04] px-2 py-1 text-[9px] font-medium text-gold/80">
@@ -237,7 +275,9 @@ export function MissionCard({
           !isAssignedToMe && (
             <div className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-line/70 bg-white/[0.015] text-[11px] font-medium text-muted">
               <Lock size={12} strokeWidth={1.9} />
-              Exclusiva de {assignedName}
+              {mission.assignedTo
+                ? `Exclusiva de ${assignedName}`
+                : `Asignada a ${assignedNames || 'otros integrantes'}`}
             </div>
           )}
 

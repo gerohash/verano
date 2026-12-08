@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Star, Zap } from 'lucide-react'
+import { isMissionAssignedToUser } from '../../data/missions'
 import { useAuth } from '../../context/AuthContext'
 import { useMissions } from '../../context/MissionsContext'
 import { MissionGlyph } from '../missions/MissionGlyph'
@@ -7,11 +8,10 @@ import { ProgressBar } from '../ui/ProgressBar'
 import { StatusPill } from '../ui/StatusPill'
 
 export function ActiveMissionCard() {
-  const { user } = useAuth()
+  const { user, users } = useAuth()
   const { missions } = useMissions()
-  const profileId = user?.profileId?.trim() || null
-  const eligibleMissions = missions.filter(
-    (item) => !item.assignedTo || item.assignedTo === profileId,
+  const eligibleMissions = missions.filter((item) =>
+    isMissionAssignedToUser(item, user?.id, users),
   )
   const mission =
     eligibleMissions.find((item) => item.status === 'progress') ??

@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { PageHeader } from '../components/layout/PageHeader'
+import { DuoRanking } from '../components/rankings/DuoRanking'
 import { GroupRanking } from '../components/rankings/GroupRanking'
 import { IndividualRanking } from '../components/rankings/IndividualRanking'
 import { cn } from '../lib/cn'
 
-type RankingTab = 'individual' | 'group'
+type RankingTab = 'individual' | 'duos' | 'group'
 
 const TABS: Array<{ value: RankingTab; label: string }> = [
   { value: 'individual', label: 'Individual' },
+  { value: 'duos', label: 'Duplas' },
   { value: 'group', label: 'Grupal' },
 ]
 
@@ -64,7 +66,13 @@ export default function RankingsPage() {
         aria-labelledby={`ranking-tab-${tab}`}
         className="mt-5 animate-[soft-in_200ms_ease-out_both]"
       >
-        {tab === 'individual' ? <IndividualRanking /> : <GroupRanking />}
+        {tab === 'individual' ? (
+          <IndividualRanking />
+        ) : tab === 'duos' ? (
+          <DuoRanking />
+        ) : (
+          <GroupRanking />
+        )}
       </div>
     </div>
   )

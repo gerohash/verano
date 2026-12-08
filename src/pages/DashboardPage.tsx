@@ -6,6 +6,7 @@ import { PlayerCard } from '../components/dashboard/PlayerCard'
 import { RankingCard } from '../components/dashboard/RankingCard'
 import { RecentMedals } from '../components/dashboard/RecentMedals'
 import { MissionProposalsSection } from '../components/missions/MissionProposalsSection'
+import { DuoRanking } from '../components/rankings/DuoRanking'
 
 export default function DashboardPage() {
   return (
@@ -23,6 +24,7 @@ export default function DashboardPage() {
 
         <div className="min-w-0 space-y-8">
           <RankingCard />
+          <DuoRanking compact />
           <GroupProgressCard />
         </div>
       </div>

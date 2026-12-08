@@ -17,9 +17,12 @@ export interface MissionProposal {
   category: MissionCategory
   type: MissionType
   isGroup: boolean
+  isDuo: boolean
   points: number
   xp: number
   assignedTo: string | null
+  /** Integrantes asignados por slug. `null` o vacío = los 4. */
+  assignedUserIds: string[] | null
   requiresValidation: boolean
   /** URL resuelta para mostrar la portada. */
   imageUrl?: string
@@ -75,9 +78,11 @@ export function proposalToDraft(proposal: MissionProposal): MissionDraft {
     category: proposal.category,
     type: proposal.type,
     isGroup: proposal.isGroup,
+    isDuo: proposal.isDuo,
     points: proposal.points,
     xp: proposal.xp,
     assignedTo: proposal.assignedTo,
+    assignedUserIds: proposal.assignedUserIds,
     requiresValidation: proposal.requiresValidation,
     locationLat: proposal.lat,
     locationLng: proposal.lng,

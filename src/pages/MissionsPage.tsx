@@ -8,6 +8,7 @@ import { StartMissionModal } from '../components/missions/StartMissionModal'
 import { Avatar } from '../components/ui/Avatar'
 import {
   MISSION_CATEGORIES,
+  isMissionAssignedToUser,
   resolveMissionForUser,
   type MissionCategory,
   type MissionDraft,
@@ -22,6 +23,7 @@ import { cn } from '../lib/cn'
 
 type MissionFilter = 'Todo' | MissionCategory | 'Grupales'
 type MissionViewMode = 'general' | 'personal'
+type MissionAudienceFilter = 'mine' | 'all'
 
 const FILTERS: MissionFilter[] = ['Todo', ...MISSION_CATEGORIES, 'Grupales']
 const PERSONAL_ORDER = ['gero', 'tomi', 'nico', 'mateo']
@@ -42,6 +44,8 @@ export default function MissionsPage() {
   const { showMissionToast } = useToast()
   const [view, setView] = useState<MissionViewMode>('general')
   const [filter, setFilter] = useState<MissionFilter>('Todo')
+  const [audienceFilter, setAudienceFilter] =
+    useState<MissionAudienceFilter>('mine')
   const [personalFilter, setPersonalFilter] = useState<string>('Todos')
   const [formOpen, setFormOpen] = useState(false)
   const [editingMission, setEditingMission] = useState<MissionView | null>(null)
@@ -70,15 +74,24 @@ export default function MissionsPage() {
     () => missions.filter((mission) => Boolean(mission.assignedTo)),
     [missions],
   )
+  const myGeneralMissions = useMemo(
+    () =>
+      generalMissions.filter((mission) =>
+        isMissionAssignedToUser(mission, user?.id, users),
+      ),
+    [generalMissions, user?.id, users],
+  )
 
   const filteredGeneralMissions = useMemo(
     () =>
-      generalMissions.filter((mission) => {
-        if (filter === 'Todo') return true
-        if (filter === 'Grupales') return mission.isGroup
-        return mission.category === filter
-      }),
-    [generalMissions, filter],
+      (audienceFilter === 'mine' ? myGeneralMissions : generalMissions).filter(
+        (mission) => {
+          if (filter === 'Todo') return true
+          if (filter === 'Grupales') return mission.isGroup
+          return mission.category === filter
+        },
+      ),
+    [audienceFilter, generalMissions, filter, myGeneralMissions],
   )
 
   const visiblePersonalMissions = useMemo(() => {
@@ -88,7 +101,12 @@ export default function MissionsPage() {
 
   const visibleMissions =
     view === 'general' ? filteredGeneralMissions : visiblePersonalMissions
-  const totalInView = view === 'general' ? generalMissions.length : personalMissions.length
+  const totalInView =
+    view === 'general'
+      ? audienceFilter === 'mine'
+        ? myGeneralMissions.length
+        : generalMissions.length
+      : personalMissions.length
 
   const countsSource = useMemo(
     () =>
@@ -173,6 +191,9 @@ export default function MissionsPage() {
         setPersonalFilter(assignedMember?.id ?? 'Todos')
       } else {
         setView('general')
+        setAudienceFilter(
+          isMissionAssignedToUser(draft, user?.id, users) ? 'mine' : 'all',
+        )
         if (!editingMission) setFilter('Todo')
       }
 
@@ -346,9 +367,11 @@ export default function MissionsPage() {
             ? personalFilter === 'Todos'
               ? 'Creá una misión y asignala a un integrante para verla acá.'
               : `Todavía no hay misiones personales para ${selectedPersonalName ?? 'este integrante'}.`
-            : filter === 'Todo'
-              ? 'La temporada está esperando su primera misión.'
-              : `Todavía no hay misiones para ${filter === 'Grupales' ? 'el grupo' : `la categoría ${filter}`}.`}
+            : audienceFilter === 'mine' && generalMissions.length > 0
+              ? 'No tenés misiones asignadas con este filtro. Probá con “Todas” para ver las del resto.'
+              : filter === 'Todo'
+                ? 'La temporada está esperando su primera misión.'
+                : `Todavía no hay misiones para ${filter === 'Grupales' ? 'el grupo' : `la categoría ${filter}`}.`}
         </p>
         <button type="button" onClick={openCreate} className="btn-gold mt-5 h-10 px-4">
           <Plus size={15} strokeWidth={2.2} />
@@ -361,7 +384,9 @@ export default function MissionsPage() {
   const listLabel =
     view === 'general'
       ? filter === 'Todo'
-        ? 'Misiones generales'
+        ? audienceFilter === 'mine'
+          ? 'Mis misiones'
+          : 'Todas las misiones'
         : filter === 'Grupales'
           ? 'Misiones grupales'
           : `Misiones de ${filter}`
@@ -421,7 +446,9 @@ export default function MissionsPage() {
               view === 'general' ? 'bg-gold/15 text-gold' : 'bg-white/[0.04] text-muted',
             )}
           >
-            {generalMissions.length}
+            {audienceFilter === 'mine'
+              ? myGeneralMissions.length
+              : generalMissions.length}
           </span>
         </button>
         <button
@@ -449,7 +476,7 @@ export default function MissionsPage() {
       </div>
 
       {view === 'general' ? (
-        <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Filtrar misiones">
+        <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar misiones">
           {FILTERS.map((option) => {
             const active = filter === option
             return (
@@ -469,6 +496,39 @@ export default function MissionsPage() {
               </button>
             )
           })}
+
+          <div
+            className="ml-auto inline-flex rounded-full border border-line bg-[#0d1320] p-0.5"
+            role="group"
+            aria-label="Audiencia de las misiones"
+          >
+            <button
+              type="button"
+              aria-pressed={audienceFilter === 'mine'}
+              onClick={() => setAudienceFilter('mine')}
+              className={cn(
+                'rounded-full px-3 py-1.5 text-[10.5px] font-medium transition',
+                audienceFilter === 'mine'
+                  ? 'bg-warm text-gold'
+                  : 'text-muted hover:text-white',
+              )}
+            >
+              Mías
+            </button>
+            <button
+              type="button"
+              aria-pressed={audienceFilter === 'all'}
+              onClick={() => setAudienceFilter('all')}
+              className={cn(
+                'rounded-full px-3 py-1.5 text-[10.5px] font-medium transition',
+                audienceFilter === 'all'
+                  ? 'bg-warm text-gold'
+                  : 'text-muted hover:text-white',
+              )}
+            >
+              Todas
+            </button>
+          </div>
         </div>
       ) : (
         <div

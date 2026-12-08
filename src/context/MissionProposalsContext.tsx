@@ -17,7 +17,10 @@ import {
   type MissionVote,
   type MissionVotes,
 } from '../data/missionProposals'
-import type { MissionDraft } from '../data/missions'
+import {
+  normalizeAssignedUserIds,
+  type MissionDraft,
+} from '../data/missions'
 import {
   defaultMapIconForCategory,
   normalizeMapIcon,
@@ -40,9 +43,11 @@ interface MissionProposalRow {
   category: MissionDraft['category']
   type: MissionDraft['type'] | null
   is_group: boolean
+  is_duo: boolean | null
   points: number
   xp: number
   assigned_to: string | null
+  assigned_user_ids: string[] | null
   requires_validation: boolean | null
   image_url: string | null
   lat: number | null
@@ -154,6 +159,8 @@ function readLocalProposals(): MissionProposal[] {
         )
         .map((item) => ({
           ...item,
+          isDuo: Boolean(item.isDuo),
+          assignedUserIds: normalizeAssignedUserIds(item.assignedUserIds),
           votes: normalizeVotes(item.votes),
         })),
     )
@@ -186,9 +193,11 @@ async function mapProposalRow(
     category: row.category,
     type: row.type ?? 'Secundaria',
     isGroup: row.is_group,
+    isDuo: Boolean(row.is_duo),
     points: Number(row.points) || 0,
     xp: Number(row.xp) || 0,
     assignedTo: row.assigned_to,
+    assignedUserIds: normalizeAssignedUserIds(row.assigned_user_ids),
     requiresValidation: Boolean(row.requires_validation),
     imageUrl,
     imagePath,
@@ -221,9 +230,11 @@ function localProposalFromDraft(
     category: draft.category,
     type: draft.type,
     isGroup: draft.isGroup,
+    isDuo: Boolean(draft.isDuo),
     points: draft.points,
     xp: draft.xp,
     assignedTo: draft.assignedTo,
+    assignedUserIds: normalizeAssignedUserIds(draft.assignedUserIds),
     requiresValidation: draft.requiresValidation,
     imageUrl: imageValue ?? undefined,
     lat: draft.locationLat,
@@ -444,9 +455,11 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
           category: draft.category,
           type: draft.type,
           is_group: draft.isGroup,
+          is_duo: Boolean(draft.isDuo),
           points: draft.points,
           xp: draft.xp,
           assigned_to: draft.assignedTo,
+          assigned_user_ids: normalizeAssignedUserIds(draft.assignedUserIds),
           requires_validation: draft.requiresValidation,
           image_url: imageValue,
           lat: draft.locationLat,

@@ -4,6 +4,7 @@ import {
   Dices,
   Sparkles,
   Star,
+  Swords,
   UserRound,
   UsersRound,
   X,
@@ -14,6 +15,10 @@ import {
   type MissionProposal,
   type MissionVote,
 } from '../../data/missionProposals'
+import {
+  getMissionAssignedMembers,
+  isMissionForEveryone,
+} from '../../data/missions'
 import { useAuth } from '../../context/AuthContext'
 import { cn } from '../../lib/cn'
 import { Avatar } from '../ui/Avatar'
@@ -40,9 +45,9 @@ export function MissionProposalCard({
   const proposer = proposal.createdBy
     ? users.find((member) => member.profileId === proposal.createdBy)
     : undefined
-  const assignedMember = proposal.assignedTo
-    ? users.find((member) => member.profileId === proposal.assignedTo)
-    : undefined
+  const assignedMembers = getMissionAssignedMembers(proposal, users)
+  const forEveryone = isMissionForEveryone(proposal, users)
+  const assignedNames = assignedMembers.map((member) => member.name).join(' + ')
   const pendingVoters = users.filter(
     (member) => Boolean(member.profileId) && !proposal.votes[member.id],
   )
@@ -56,12 +61,18 @@ export function MissionProposalCard({
             {proposal.category}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-line bg-[#0b101b] px-2.5 py-0.5 text-[9.5px] font-medium text-fog">
-            {proposal.isGroup ? (
+            {proposal.isDuo ? (
+              <Swords size={10} strokeWidth={1.9} className="text-gold" />
+            ) : proposal.isGroup ? (
               <UsersRound size={10} strokeWidth={1.9} className="text-mint" />
             ) : (
               <UserRound size={10} strokeWidth={1.9} className="text-[#9db8e8]" />
             )}
-            {proposal.isGroup ? 'Grupal' : 'Personal'}
+            {proposal.isDuo
+              ? 'Dupla 2v2'
+              : proposal.isGroup
+                ? 'Grupal'
+                : 'Individual'}
           </span>
         </div>
 
@@ -82,10 +93,25 @@ export function MissionProposalCard({
         {proposal.description}
       </p>
 
-      {assignedMember && (
-        <p className="mt-2 text-[10.5px] text-[#9db8e8]">
-          Asignada a {assignedMember.name}
-        </p>
+      {!forEveryone && assignedMembers.length > 0 && (
+        <div className="mt-2 flex min-w-0 items-center gap-2 rounded-lg border border-line/70 bg-white/[0.015] px-2.5 py-2">
+          <span className="shrink-0 text-[8.5px] font-semibold uppercase tracking-[0.14em] text-muted">
+            Asignada a
+          </span>
+          <span className="flex shrink-0 items-center -space-x-1.5">
+            {assignedMembers.map((member) => (
+              <Avatar
+                key={member.id}
+                user={member}
+                size="xs"
+                className="ring-2 ring-panel"
+              />
+            ))}
+          </span>
+          <span className="min-w-0 truncate text-[10.5px] text-[#9db8e8]">
+            {assignedNames}
+          </span>
+        </div>
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">

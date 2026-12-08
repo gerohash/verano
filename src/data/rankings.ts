@@ -10,6 +10,52 @@ export function getIndividualRanking(users: User[]): User[] {
   )
 }
 
+export interface DuoDefinition {
+  id: string
+  label: string
+  /** Nombre corto de la dupla, por ejemplo “Gero + Nico”. */
+  formula: string
+  memberIds: [string, string]
+}
+
+/** Duplas fijas de la temporada. */
+export const DUOS: DuoDefinition[] = [
+  {
+    id: 'duo-1',
+    label: 'Dupla 1',
+    formula: 'Gero + Nico',
+    memberIds: ['gero', 'nico'],
+  },
+  {
+    id: 'duo-2',
+    label: 'Dupla 2',
+    formula: 'Tomi + Mate',
+    memberIds: ['tomi', 'mateo'],
+  },
+]
+
+export interface DuoRankingEntry extends DuoDefinition {
+  members: User[]
+  points: number
+  totalXp: number
+}
+
+/** Puntaje de cada dupla: suma de los puntos de sus dos integrantes. */
+export function getDuoRanking(users: User[]): DuoRankingEntry[] {
+  return DUOS.map((duo) => {
+    const members = duo.memberIds
+      .map((id) => users.find((user) => user.id === id))
+      .filter((user): user is User => Boolean(user))
+
+    return {
+      ...duo,
+      members,
+      points: members.reduce((total, member) => total + member.points, 0),
+      totalXp: members.reduce((total, member) => total + member.totalXp, 0),
+    }
+  })
+}
+
 export interface TeamStat {
   id: string
   label: string

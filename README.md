@@ -75,6 +75,11 @@ VITE_AUTH_EMAIL_DOMAIN=verano.local
 supabase/schema.sql
 ```
 
+Si el proyecto ya estaba configurado antes de esta versión, ejecutá también
+`supabase/step8-mission-proposals.sql` y luego
+`supabase/step10-mission-assignments-duos.sql` para habilitar propuestas,
+participantes asignados y misiones 2v2.
+
 3. Si los cuatro usuarios de Auth ya existían antes del esquema, ejecutá también:
 
 ```text
@@ -115,7 +120,7 @@ src/
     layout/        sidebar, topbar, cabecera de sección y layout general
     missions/      tarjetas, portada, menú y modales de misiones
     profile/       hero, vitrina, récords y mapa de calor
-    rankings/      rankings individual y grupal
+    rankings/      rankings individual, de duplas y grupal
     ui/            avatar, progress, status pill, modal base, etc.
   config/          navegación
   context/         Auth, misiones, logros, archivo y notificaciones
@@ -138,6 +143,8 @@ supabase/
 ## Producción
 
 - Esquema completo: [`supabase/schema.sql`](./supabase/schema.sql).
+- Migración incremental de propuestas: [`supabase/step8-mission-proposals.sql`](./supabase/step8-mission-proposals.sql).
+- Migración incremental de asignaciones y duplas: [`supabase/step10-mission-assignments-duos.sql`](./supabase/step10-mission-assignments-duos.sql).
 - Reparación de Logros: [`supabase/repair-achievements.sql`](./supabase/repair-achievements.sql).
 - Migración opcional de datos locales: [`supabase/migrate-local-data.sql`](./supabase/migrate-local-data.sql).
 - Guía de Supabase + Vercel/Netlify: [`DEPLOYMENT.md`](./DEPLOYMENT.md).

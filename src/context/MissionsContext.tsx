@@ -9,6 +9,7 @@ import {
 } from 'react'
 import {
   iconForMission,
+  normalizeAssignedUserIds,
   resolveMissionForUser,
   type Mission,
   type MissionDraft,
@@ -47,6 +48,7 @@ interface MissionRow {
   category: MissionDraft['category']
   type: MissionDraft['type']
   is_group: boolean
+  is_duo: boolean | null
   points: number
   xp: number
   cover_url: string | null
@@ -54,6 +56,7 @@ interface MissionRow {
   progress: MissionProgress | null
   meta: string | null
   assigned_to: string | null
+  assigned_user_ids: string[] | null
   requires_validation: boolean
   location_lat: number | null
   location_lng: number | null
@@ -125,6 +128,15 @@ function nullableNumber(value: unknown): number | null {
   return Number.isFinite(number) ? number : null
 }
 
+function sameStringSet(
+  left: string[] | null | undefined,
+  right: string[] | null | undefined,
+) {
+  const normalize = (values: string[] | null | undefined) =>
+    [...(values ?? [])].sort().join('|')
+  return normalize(left) === normalize(right)
+}
+
 async function mapMissionRow(
   row: MissionRow,
   users: User[],
@@ -165,6 +177,10 @@ async function mapMissionRow(
     ? users.find((member) => member.profileId === row.assigned_to)
     : undefined
 
+  const assignedUserIds =
+    normalizeAssignedUserIds(row.assigned_user_ids, users) ??
+    (assignedMember ? [assignedMember.id] : null)
+
   const rawCover = row.cover_url ?? undefined
   const coverPath = isStoragePath(rawCover) ? rawCover : undefined
   const coverUrl = await resolveMediaUrl(rawCover)
@@ -176,9 +192,11 @@ async function mapMissionRow(
     category: row.category,
     type: row.type,
     isGroup: row.is_group,
+    isDuo: Boolean(row.is_duo),
     points: row.points,
     xp: row.xp,
     assignedTo: row.assigned_to,
+    assignedUserIds,
     requiresValidation: row.requires_validation,
     locationLat: nullableNumber(row.location_lat),
     locationLng: nullableNumber(row.location_lng),
@@ -277,6 +295,10 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       if (!supabase || !user) throw new Error('No hay una sesión activa.')
 
       const id = newMissionId()
+      const assignedUserIds = normalizeAssignedUserIds(
+        draft.assignedUserIds,
+        users,
+      )
       let coverValue: string | null = null
 
       if (draft.coverFile) {
@@ -297,9 +319,11 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
           category: draft.category,
           type: draft.type,
           is_group: draft.isGroup,
+          is_duo: Boolean(draft.isDuo),
           points: draft.points,
           xp: draft.xp,
           assigned_to: draft.assignedTo,
+          assigned_user_ids: assignedUserIds,
           requires_validation: draft.requiresValidation,
           location_lat: draft.locationLat,
           location_lng: draft.locationLng,
@@ -333,8 +357,15 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
       if (!supabase || !user) throw new Error('No hay una sesión activa.')
 
       const existing = storedMissions.find((mission) => mission.id === id)
+      const nextAssignedUserIds = normalizeAssignedUserIds(
+        draft.assignedUserIds,
+        users,
+      )
       const assignmentChanged =
-        existing !== undefined && existing.assignedTo !== draft.assignedTo
+        existing !== undefined &&
+        (existing.assignedTo !== draft.assignedTo ||
+          !sameStringSet(existing.assignedUserIds, nextAssignedUserIds) ||
+          Boolean(existing.isDuo) !== Boolean(draft.isDuo))
       let nextCover: string | null | undefined = undefined
 
       if (draft.coverFile) {
@@ -356,9 +387,11 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
         category: draft.category,
         type: draft.type,
         is_group: draft.isGroup,
+        is_duo: Boolean(draft.isDuo),
         points: draft.points,
         xp: draft.xp,
         assigned_to: draft.assignedTo,
+        assigned_user_ids: nextAssignedUserIds,
         requires_validation: draft.requiresValidation,
         location_lat: draft.locationLat,
         location_lng: draft.locationLng,
@@ -371,7 +404,8 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
         icon:
           existing &&
           existing.category === draft.category &&
-          existing.isGroup === draft.isGroup
+          existing.isGroup === draft.isGroup &&
+          Boolean(existing.isDuo) === Boolean(draft.isDuo)
             ? existing.icon
             : iconForMission(draft),
       }

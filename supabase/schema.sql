@@ -143,9 +143,11 @@ create table if not exists public.missions (
   category text not null check (category in ('Cultura', 'Deportes', 'Dinero', 'Aventuras')),
   type text not null check (type in ('Principal', 'Secundaria', 'Espontánea')),
   is_group boolean not null default false,
+  is_duo boolean not null default false,
   points integer not null default 0 check (points >= 0),
   xp integer not null default 0 check (xp >= 0),
   assigned_to uuid references public.profiles(id) on delete set null,
+  assigned_user_ids text[],
   requires_validation boolean not null default false,
   cover_url text,
   icon text not null default 'mountain',
@@ -185,6 +187,10 @@ for each row execute function public.set_updated_at();
 alter table public.missions
   add column if not exists assigned_to uuid references public.profiles(id) on delete set null;
 alter table public.missions
+  add column if not exists assigned_user_ids text[];
+alter table public.missions
+  add column if not exists is_duo boolean not null default false;
+alter table public.missions
   add column if not exists requires_validation boolean not null default false;
 alter table public.mission_states
   add column if not exists validation_status text not null default 'approved';
@@ -192,6 +198,18 @@ alter table public.mission_states
 update public.missions
 set requires_validation = false
 where requires_validation is null;
+
+-- Compatibilidad: las misiones personales antiguas también quedan restringidas
+-- por `assigned_user_ids`.
+update public.missions m
+set assigned_user_ids = array[p.slug]
+from public.profiles p
+where m.assigned_to = p.id
+  and not m.is_group
+  and (
+    m.assigned_user_ids is null
+    or cardinality(m.assigned_user_ids) = 0
+  );
 
 update public.mission_states
 set validation_status = 'approved'
@@ -290,6 +308,9 @@ create index if not exists mission_states_mission_idx
 
 create index if not exists missions_assigned_to_idx
   on public.missions (assigned_to);
+
+create index if not exists missions_assigned_user_ids_idx
+  on public.missions using gin (assigned_user_ids);
 
 create index if not exists achievement_awards_user_idx
   on public.achievement_awards (user_id);
@@ -531,6 +552,40 @@ using (author_id = auth.uid() or public.is_admin());
 -- ------------------------------------------------------------
 -- 11. RPCs de misiones
 -- ------------------------------------------------------------
+create or replace function public.mission_assigned_profile_ids(
+  p_assigned_user_ids text[],
+  p_assigned_to uuid
+)
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.id
+  from public.profiles p
+  where (p_assigned_to is null or p.id = p_assigned_to)
+    and (
+      p_assigned_user_ids is null
+      or cardinality(p_assigned_user_ids) = 0
+      or p.slug = any(p_assigned_user_ids)
+      or lower(p.name) = any (
+        select lower(value)
+        from unnest(p_assigned_user_ids) as value
+      )
+      or (
+        p.slug = 'mateo'
+        and exists (
+          select 1
+          from unnest(p_assigned_user_ids) as value
+          where lower(value) = 'mate'
+        )
+      )
+    );
+$$;
+
+revoke all on function public.mission_assigned_profile_ids(text[], uuid) from public;
+
 create or replace function public.start_mission(p_mission_id text)
 returns public.mission_states
 language plpgsql
@@ -555,17 +610,48 @@ begin
     raise exception 'Misión no encontrada';
   end if;
 
-  if v_mission.assigned_to is not null and v_mission.assigned_to <> v_user then
-    raise exception 'Esta misión es exclusiva de otro integrante';
+  if not exists (
+    select 1
+    from public.mission_assigned_profile_ids(
+      v_mission.assigned_user_ids,
+      v_mission.assigned_to
+    ) as assigned(id)
+    where assigned.id = v_user
+  ) then
+    raise exception 'Esta misión no está asignada a tu perfil';
   end if;
 
   if v_mission.group_completed then
     raise exception 'La misión ya está completada';
   end if;
 
+  if v_mission.is_duo and exists (
+    select 1
+    from public.mission_states
+    where mission_id = p_mission_id
+      and status = 'done'
+  ) then
+    raise exception 'La misión ya está completada';
+  end if;
+
   insert into public.mission_states (mission_id, user_id, status, validation_status)
   values (p_mission_id, v_user, 'progress', 'approved')
   on conflict (mission_id, user_id) do nothing;
+
+  -- En una misión 2v2, ambos integrantes asignados avanzan juntos.
+  if v_mission.is_duo then
+    insert into public.mission_states (mission_id, user_id, status, validation_status)
+    select p_mission_id, assigned.id, 'progress', 'approved'
+    from public.mission_assigned_profile_ids(
+      v_mission.assigned_user_ids,
+      v_mission.assigned_to
+    ) as assigned(id)
+    on conflict (mission_id, user_id) do update
+    set status = 'progress',
+        validation_status = 'approved',
+        updated_at = now()
+    where public.mission_states.status <> 'done';
+  end if;
 
   select * into v_state
   from public.mission_states
@@ -607,8 +693,15 @@ begin
     raise exception 'Misión no encontrada';
   end if;
 
-  if v_mission.assigned_to is not null and v_mission.assigned_to <> v_user then
-    raise exception 'Esta misión es exclusiva de otro integrante';
+  if not exists (
+    select 1
+    from public.mission_assigned_profile_ids(
+      v_mission.assigned_user_ids,
+      v_mission.assigned_to
+    ) as assigned(id)
+    where assigned.id = v_user
+  ) then
+    raise exception 'Esta misión no está asignada a tu perfil';
   end if;
 
   if v_mission.group_completed then
@@ -638,6 +731,35 @@ begin
   where mission_id = p_mission_id
     and user_id = v_user
   returning * into v_state;
+
+  -- La misión 2v2 acredita el mismo resultado a cada integrante asignado.
+  if v_mission.is_duo then
+    insert into public.mission_states (
+      mission_id,
+      user_id,
+      status,
+      validation_status,
+      completed_at
+    )
+    select
+      p_mission_id,
+      assigned.id,
+      'done',
+      v_validation_status,
+      now()
+    from public.mission_assigned_profile_ids(
+      v_mission.assigned_user_ids,
+      v_mission.assigned_to
+    ) as assigned(id)
+    on conflict (mission_id, user_id) do update
+    set status = 'done',
+        validation_status = excluded.validation_status,
+        completed_at = coalesce(
+          public.mission_states.completed_at,
+          excluded.completed_at
+        ),
+        updated_at = now();
+  end if;
 
   -- Excepción del proyecto: si la completa un admin, queda completada para todos.
   -- Con validación activa, esa marca se aplica recién al aprobar.
@@ -706,6 +828,21 @@ begin
   where mission_id = p_mission_id
     and user_id = p_user_id
   returning * into v_state;
+
+  -- Al aprobar una dupla, se aprueba la entrega de ambos integrantes.
+  if v_mission.is_duo then
+    update public.mission_states ms
+    set validation_status = 'approved',
+        updated_at = now()
+    from public.mission_assigned_profile_ids(
+      v_mission.assigned_user_ids,
+      v_mission.assigned_to
+    ) as assigned(id)
+    where ms.mission_id = p_mission_id
+      and ms.user_id = assigned.id
+      and ms.status = 'done'
+      and ms.validation_status = 'pending';
+  end if;
 
   select exists (
     select 1

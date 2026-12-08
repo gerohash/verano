@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Swords,
+  UserRound,
   UsersRound,
   Vote,
   X,
@@ -17,11 +19,13 @@ import {
 } from 'lucide-react'
 import {
   MISSION_CATEGORIES,
+  getMissionAudienceIds,
   type MissionCategory,
   type MissionDraft,
   type MissionType,
   type MissionView,
 } from '../../data/missions'
+import { DUOS } from '../../data/rankings'
 import {
   defaultMapIconForCategory,
   normalizeMapIcon,
@@ -49,6 +53,33 @@ const inputClass =
   'h-11 w-full rounded-lg border border-line bg-[#0a0f19] px-3.5 text-[12.5px] text-white placeholder:text-muted/50 transition focus:border-warmLine focus:outline-none focus:ring-2 focus:ring-gold/20'
 
 type MissionFormMode = 'direct' | 'proposal'
+type MissionModality = 'individual' | 'duo' | 'group'
+
+const MODALITY_OPTIONS: Array<{
+  value: MissionModality
+  title: string
+  description: string
+  icon: LucideIcon
+}> = [
+  {
+    value: 'individual',
+    title: 'Individual',
+    description: 'Cada asignado la completa por su cuenta.',
+    icon: UserRound,
+  },
+  {
+    value: 'duo',
+    title: 'De Dupla (2v2)',
+    description: 'Al completarla, suma puntos a cada integrante asignado.',
+    icon: Swords,
+  },
+  {
+    value: 'group',
+    title: 'Grupal (los 4)',
+    description: 'Cuenta para todo el grupo y aparece en Grupales.',
+    icon: UsersRound,
+  },
+]
 
 interface MissionFormModalProps {
   open: boolean
@@ -77,7 +108,8 @@ export function MissionFormModal({
   const [type, setType] = useState<MissionType>('Principal')
   const [category, setCategory] = useState<MissionCategory>('Cultura')
   const [isGroup, setIsGroup] = useState(false)
-  const [assignedTo, setAssignedTo] = useState<string | null>(null)
+  const [isDuo, setIsDuo] = useState(false)
+  const [assignedUserIds, setAssignedUserIds] = useState<string[]>([])
   const [requiresValidation, setRequiresValidation] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -93,6 +125,11 @@ export function MissionFormModal({
     defaultMapIconForCategory('Cultura'),
   )
   const [formError, setFormError] = useState<string | null>(null)
+  const assignableUsers = users.filter((member) => Boolean(member.profileId))
+  const allAssignableIds = assignableUsers.map((member) => member.id)
+  const rosterKey = assignableUsers
+    .map((member) => `${member.id}:${member.profileId}`)
+    .join('|')
 
   useEffect(() => {
     if (!open) return
@@ -107,7 +144,12 @@ export function MissionFormModal({
       setType(mission.type)
       setCategory(mission.category)
       setIsGroup(mission.isGroup)
-      setAssignedTo(mission.assignedTo)
+      setIsDuo(Boolean(mission.isDuo))
+      setAssignedUserIds(
+        mission.isGroup
+          ? allAssignableIds
+          : getMissionAudienceIds(mission, assignableUsers),
+      )
       setRequiresValidation(mission.requiresValidation)
       setTitle(mission.title)
       setDescription(mission.description)
@@ -128,7 +170,8 @@ export function MissionFormModal({
       setType('Principal')
       setCategory('Cultura')
       setIsGroup(false)
-      setAssignedTo(null)
+      setIsDuo(false)
+      setAssignedUserIds(allAssignableIds)
       setRequiresValidation(false)
       setTitle('')
       setDescription('')
@@ -144,12 +187,16 @@ export function MissionFormModal({
 
     setCoverError(null)
     setFormError(null)
-  }, [canCreateDirect, canPropose, open, mission])
+  }, [canCreateDirect, canPropose, open, mission, rosterKey])
 
   const isEditing = Boolean(mission)
   const proposalMode = !isEditing && canPropose && mode === 'proposal'
   const showModeChoice = !isEditing && canPropose && canCreateDirect
-  const assignableUsers = users.filter((member) => Boolean(member.profileId))
+  const modality: MissionModality = isGroup
+    ? 'group'
+    : isDuo
+      ? 'duo'
+      : 'individual'
 
   async function onCoverSelected(file: File | undefined) {
     if (!file) return
@@ -161,6 +208,47 @@ export function MissionFormModal({
     } catch (error) {
       setCoverError(error instanceof Error ? error.message : 'No pudimos cargar la imagen.')
     }
+  }
+
+  function changeModality(next: MissionModality) {
+    if (next === 'group') {
+      setIsGroup(true)
+      setIsDuo(false)
+      setAssignedUserIds(allAssignableIds)
+      return
+    }
+
+    setIsGroup(false)
+    setIsDuo(next === 'duo')
+
+    if (next === 'duo') {
+      setAssignedUserIds((current) =>
+        current.length >= 2 ? current : allAssignableIds.slice(0, 2),
+      )
+    }
+  }
+
+  function toggleAssignedUser(id: string) {
+    if (isGroup) return
+
+    setAssignedUserIds((current) => {
+      if (current.includes(id)) {
+        if (current.length <= 1) return current
+        return current.filter((memberId) => memberId !== id)
+      }
+
+      return allAssignableIds.filter(
+        (memberId) => memberId === id || current.includes(memberId),
+      )
+    })
+  }
+
+  function selectDuoMembers(memberIds: string[]) {
+    setIsGroup(false)
+    setIsDuo(true)
+    setAssignedUserIds(
+      allAssignableIds.filter((memberId) => memberIds.includes(memberId)),
+    )
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -197,15 +285,42 @@ export function MissionFormModal({
       return
     }
 
+    const selectedUserIds = isGroup
+      ? allAssignableIds
+      : allAssignableIds.filter((id) => assignedUserIds.includes(id))
+
+    if (selectedUserIds.length === 0) {
+      setFormError('Elegí al menos un participante para la misión.')
+      return
+    }
+    if (isDuo && selectedUserIds.length < 2) {
+      setFormError('Una misión de dupla necesita al menos 2 participantes.')
+      return
+    }
+
+    const isEveryone =
+      allAssignableIds.length > 0 &&
+      selectedUserIds.length >= allAssignableIds.length
+    const normalizedAssignedUserIds = isEveryone
+      ? null
+      : selectedUserIds
+    const assignedTo =
+      selectedUserIds.length === 1
+        ? assignableUsers.find((member) => member.id === selectedUserIds[0])
+            ?.profileId ?? null
+        : null
+
     const draft: MissionDraft = {
       title: cleanTitle,
       description: cleanDescription,
       category,
       type,
       isGroup,
+      isDuo,
       points: Math.round(numericPoints),
       xp: Math.round(numericXp),
       assignedTo,
+      assignedUserIds: normalizedAssignedUserIds,
       requiresValidation,
       locationLat,
       locationLng,
@@ -431,127 +546,167 @@ export function MissionFormModal({
 
             <section>
               <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
-                <p className="eyebrow">Asignación</p>
-                <span className="text-[10px] text-muted">Global o exclusiva</span>
+                <p className="eyebrow">Modalidad</p>
+                <span className="text-[10px] text-muted">
+                  {modality === 'duo'
+                    ? '2v2'
+                    : modality === 'group'
+                      ? 'Los 4'
+                      : 'Individual'}
+                </span>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  aria-pressed={!assignedTo}
-                  onClick={() => setAssignedTo(null)}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
-                    !assignedTo
-                      ? 'border-warmLine bg-warm'
-                      : 'border-line bg-[#0b101b] hover:border-[#2a3648]',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
-                      !assignedTo
-                        ? 'border-warmLine bg-[#332d1c] text-gold'
-                        : 'border-line bg-[#131a28] text-muted',
-                    )}
-                  >
-                    <UsersRound size={15} strokeWidth={1.8} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        'block text-[12px] font-semibold',
-                        !assignedTo ? 'text-gold' : 'text-white',
-                      )}
-                    >
-                      Global (Todos)
-                    </span>
-                    <span className="mt-0.5 block text-[9.5px] text-muted">
-                      Visible para todo el grupo
-                    </span>
-                  </span>
-                  {!assignedTo && (
-                    <Check size={14} strokeWidth={2.4} className="shrink-0 text-gold" />
-                  )}
-                </button>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {MODALITY_OPTIONS.map((option) => {
+                  const Icon = option.icon
+                  const active = modality === option.value
 
-                {assignableUsers.map((member) => {
-                  const active = assignedTo === member.profileId
                   return (
                     <button
-                      key={member.profileId}
+                      key={option.value}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => {
-                        setAssignedTo(member.profileId)
-                        setIsGroup(false)
-                      }}
+                      onClick={() => changeModality(option.value)}
                       className={cn(
-                        'flex items-center gap-2.5 rounded-xl border p-3 text-left transition',
+                        'rounded-xl border p-3 text-left transition',
                         active
                           ? 'border-warmLine bg-warm'
                           : 'border-line bg-[#0b101b] hover:border-[#2a3648]',
                       )}
                     >
-                      <Avatar user={member} size="xs" />
-                      <span className="min-w-0 flex-1">
-                        <span
-                          className={cn(
-                            'block truncate text-[12px] font-semibold',
-                            active ? 'text-gold' : 'text-white',
-                          )}
-                        >
-                          {member.name}
-                        </span>
-                        <span className="mt-0.5 block text-[9.5px] text-muted">
-                          Misión personal
-                        </span>
+                      <span
+                        className={cn(
+                          'flex h-8 w-8 items-center justify-center rounded-lg border',
+                          active
+                            ? 'border-warmLine bg-[#332d1c] text-gold'
+                            : 'border-line bg-[#131a28] text-muted',
+                        )}
+                      >
+                        <Icon size={15} strokeWidth={1.7} />
                       </span>
-                      {active && (
-                        <Check size={14} strokeWidth={2.4} className="shrink-0 text-gold" />
-                      )}
+                      <span
+                        className={cn(
+                          'mt-2 block text-[12px] font-semibold',
+                          active ? 'text-gold' : 'text-white',
+                        )}
+                      >
+                        {option.title}
+                      </span>
+                      <span className="mt-0.5 block text-[9.5px] leading-snug text-muted">
+                        {option.description}
+                      </span>
                     </button>
                   )
                 })}
               </div>
-              <p className="mt-2 text-[10px] leading-relaxed text-muted">
-                Las misiones personales solo las puede iniciar y finalizar su integrante.
-                Cambiar la asignación de una misión existente reinicia su progreso.
-              </p>
             </section>
 
-            <section className="flex items-center justify-between gap-4 rounded-xl border border-line bg-[#0b101b] px-4 py-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <UsersRound size={17} strokeWidth={1.7} className="shrink-0 text-gold" />
-                <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium text-white">¿Es una misión grupal?</p>
-                  <p className="mt-0.5 text-[10.5px] text-muted">
-                    También aparece en el filtro Grupales. Si la completa un admin,
-                    cuenta para todos.
-                  </p>
-                </div>
+            <section>
+              <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="eyebrow">Participantes asignados</p>
+                <span className="text-[10px] text-muted">
+                  {isGroup
+                    ? 'Los 4 integrantes'
+                    : `${assignedUserIds.length} de ${allAssignableIds.length}`}
+                </span>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isGroup}
-                aria-label="¿Es una misión grupal?"
-                onClick={() => {
-                  const next = !isGroup
-                  setIsGroup(next)
-                  if (next) setAssignedTo(null)
-                }}
-                className={cn(
-                  'relative h-6 w-11 shrink-0 rounded-full border transition',
-                  isGroup ? 'border-gold/50 bg-gold' : 'border-line bg-[#1b2331]',
-                )}
-              >
-                <span
-                  className={cn(
-                    'absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all',
-                    isGroup ? 'left-[22px] bg-[#171208]' : 'left-1 bg-fog',
-                  )}
-                />
-              </button>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {assignableUsers.map((member) => {
+                  const active = assignedUserIds.includes(member.id)
+
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      aria-pressed={active}
+                      disabled={isGroup}
+                      onClick={() => toggleAssignedUser(member.id)}
+                      className={cn(
+                        'flex items-center gap-2 rounded-xl border p-2.5 text-left transition',
+                        active
+                          ? 'border-warmLine bg-warm'
+                          : 'border-line bg-[#0b101b] hover:border-[#2a3648]',
+                        isGroup && 'cursor-not-allowed opacity-80',
+                      )}
+                    >
+                      <Avatar user={member} size="xs" />
+                      <span
+                        className={cn(
+                          'min-w-0 flex-1 truncate text-[11.5px] font-semibold',
+                          active ? 'text-gold' : 'text-white',
+                        )}
+                      >
+                        {member.name}
+                      </span>
+                      <span
+                        className={cn(
+                          'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
+                          active
+                            ? 'border-gold bg-gold text-[#171208]'
+                            : 'border-line bg-[#131a28] text-transparent',
+                        )}
+                      >
+                        <Check size={10} strokeWidth={3} />
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {isDuo && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {DUOS.map((duo) => {
+                    const memberIds = duo.memberIds.filter((id) =>
+                      allAssignableIds.includes(id),
+                    )
+                    const active =
+                      memberIds.length > 0 &&
+                      memberIds.every((id) => assignedUserIds.includes(id)) &&
+                      assignedUserIds.length === memberIds.length
+
+                    return (
+                      <button
+                        key={duo.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => selectDuoMembers(memberIds)}
+                        className={cn(
+                          'rounded-full border px-3.5 py-2 text-[11px] font-medium transition',
+                          active
+                            ? 'border-warmLine bg-warm text-gold'
+                            : 'border-line bg-[#111622] text-fog hover:border-[#2a3648] hover:text-white',
+                        )}
+                      >
+                        {duo.label} ({duo.formula})
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    aria-pressed={
+                      allAssignableIds.length > 0 &&
+                      assignedUserIds.length === allAssignableIds.length
+                    }
+                    onClick={() => selectDuoMembers(allAssignableIds)}
+                    className={cn(
+                      'rounded-full border px-3.5 py-2 text-[11px] font-medium transition',
+                      allAssignableIds.length > 0 &&
+                        assignedUserIds.length === allAssignableIds.length
+                        ? 'border-warmLine bg-warm text-gold'
+                        : 'border-line bg-[#111622] text-fog hover:border-[#2a3648] hover:text-white',
+                    )}
+                  >
+                    Ambas duplas (los 4)
+                  </button>
+                </div>
+              )}
+
+              <p className="mt-2 text-[10px] leading-relaxed text-muted">
+                {isGroup
+                  ? 'Las misiones grupales aplican a los 4 integrantes.'
+                  : 'Solo los participantes elegidos verán la misión como pendiente y sumarán su progreso. Si están los 4, queda como misión para todo el grupo.'}
+                {' '}Cambiar la asignación de una misión existente reinicia su progreso.
+              </p>
             </section>
 
             <section className="flex items-center justify-between gap-4 rounded-xl border border-line bg-[#0b101b] px-4 py-3">

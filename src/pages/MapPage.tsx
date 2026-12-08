@@ -50,7 +50,12 @@ import {
   type MissionMapFilter,
   type PlaceMapFilter,
 } from '../data/map'
-import type { MissionDraft, MissionView } from '../data/missions'
+import {
+  isMissionAssignedToUser,
+  isMissionForEveryone,
+  type MissionDraft,
+  type MissionView,
+} from '../data/missions'
 import { getUser } from '../data/users'
 import { useAchievements } from '../context/AchievementsContext'
 import { useArchive } from '../context/ArchiveContext'
@@ -176,7 +181,7 @@ function geolocationErrorMessage(error: GeolocationPositionError): string {
 }
 
 export default function MapPage() {
-  const { user, isAdmin } = useAuth()
+  const { user, users, isAdmin } = useAuth()
   const { archive, addArchiveItem, deleteArchiveItem } = useArchive()
   const {
     missions,
@@ -327,10 +332,10 @@ export default function MapPage() {
         (mission) =>
           mission.locationLat !== null &&
           mission.locationLng !== null &&
-          (!mission.assignedTo || mission.assignedTo === currentProfileId) &&
+          isMissionAssignedToUser(mission, user?.id, users) &&
           (mission.status === 'available' || mission.status === 'progress'),
       ),
-    [currentProfileId, missions],
+    [missions, user?.id, users],
   )
 
   const filteredMissions = useMemo(
@@ -338,10 +343,12 @@ export default function MapPage() {
       mapMissions.filter((mission) => {
         if (missionFilter === 'Todas') return true
         if (missionFilter === 'Grupales') return mission.isGroup
-        if (missionFilter === 'Personales') return Boolean(mission.assignedTo)
+        if (missionFilter === 'Personales') {
+          return !isMissionForEveryone(mission, users)
+        }
         return mapCategoryForMission(mission) === missionFilter
       }),
-    [mapMissions, missionFilter],
+    [mapMissions, missionFilter, users],
   )
 
   const filteredPlaces = useMemo(
