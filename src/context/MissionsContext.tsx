@@ -31,6 +31,7 @@ import {
   uploadMedia,
 } from '../lib/supabaseMedia'
 import { supabase } from '../lib/supabase'
+import { sendPushNotification } from '../lib/pushNotifications'
 import { useAuth } from './AuthContext'
 
 interface MissionStateRow {
@@ -347,6 +348,14 @@ export function MissionsProvider({ children }: { children: ReactNode }) {
         [],
       )
       await loadMissions()
+
+      void sendPushNotification({
+        title: 'Nueva misión en verano.',
+        body: draft.title,
+        url: '/misiones',
+        excludeUser: user.name,
+      }).catch(() => undefined)
+
       return created
     },
     [loadMissions, user, users],

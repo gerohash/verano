@@ -1,0 +1,5 @@
+# La función send-push acepta llamadas de la app y de Database Webhooks.
+# Los webhooks de base de datos no mandan el JWT de un usuario, por eso se
+# desactiva la verificación automática para esta función puntual.
+[functions.send-push]
+verify_jwt = false

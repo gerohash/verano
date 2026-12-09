@@ -31,6 +31,7 @@ import {
   uploadMedia,
 } from '../lib/supabaseMedia'
 import { supabase } from '../lib/supabase'
+import { sendPushNotification } from '../lib/pushNotifications'
 import { useAuth } from './AuthContext'
 import { useMissions } from './MissionsContext'
 
@@ -498,6 +499,14 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
           proposal,
         ]),
       )
+
+      void sendPushNotification({
+        title: 'Nueva misión para votar',
+        body: proposal.title,
+        url: '/misiones',
+        excludeUser: user.name,
+      }).catch(() => undefined)
+
       return proposal
     },
     [localFallback, setLocalState, user],
@@ -511,6 +520,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
       if (!current) throw new Error('La propuesta ya no existe.')
 
       let updated = current
+      let shouldNotify = false
 
       if (localFallback || !supabase) {
         updated = {
@@ -559,6 +569,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
                 items.map((item) => (item.id === id ? updated : item)),
               ),
             )
+            shouldNotify = true
           } else {
             throw new Error(error.message)
           }
@@ -569,12 +580,41 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
               items.map((item) => (item.id === id ? updated : item)),
             ),
           )
+          shouldNotify = true
         }
       }
 
       const { yes, no } = countProposalVotes(updated.votes)
-      if (yes >= 3) return resolveProposal(updated, 'approved')
-      if (no >= 3) return resolveProposal(updated, 'rejected')
+
+      if (yes >= 3 || no >= 3) {
+        const outcome = yes >= 3 ? 'approved' : 'rejected'
+        const resolution = await resolveProposal(updated, outcome)
+
+        if (shouldNotify) {
+          void sendPushNotification({
+            title: 'Votación resuelta',
+            body: `La propuesta “${updated.title}” ${
+              outcome === 'approved' ? 'fue aprobada' : 'fue rechazada'
+            }.`,
+            url: '/misiones',
+            excludeUser: user.name,
+          }).catch(() => undefined)
+        }
+
+        return resolution
+      }
+
+      if (shouldNotify) {
+        void sendPushNotification({
+          title: 'Nuevo voto en una propuesta',
+          body: `${user.name} votó ${
+            vote === 'yes' ? 'SÍ' : 'NO'
+          } en “${updated.title}”.`,
+          url: '/misiones',
+          excludeUser: user.name,
+        }).catch(() => undefined)
+      }
+
       return null
     },
     [localFallback, resolveProposal, setLocalState, user],
@@ -604,6 +644,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
       try {
         let outcome: 'yes' | 'no' = number >= 51 ? 'yes' : 'no'
         let missionId: string | undefined
+        let shouldNotify = false
 
         if (localFallback || !supabase) {
           if (outcome === 'yes') {
@@ -647,6 +688,18 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
 
           await refreshMissions()
           removeProposalFromState(id)
+          shouldNotify = true
+        }
+
+        if (shouldNotify) {
+          void sendPushNotification({
+            title: 'Votación desempatada',
+            body: `La propuesta “${proposal.title}” ${
+              outcome === 'yes' ? 'fue aprobada' : 'fue rechazada'
+            }.`,
+            url: '/misiones',
+            excludeUser: user.name,
+          }).catch(() => undefined)
         }
 
         return { outcome, number, missionId }

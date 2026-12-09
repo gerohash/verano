@@ -79,3 +79,75 @@ self.addEventListener('fetch', (event) => {
   if (!shouldHandle(event.request)) return
   event.respondWith(networkFirst(event.request))
 })
+
+/* Web Push — notificaciones nativas aunque la app esté cerrada. */
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'verano.',
+    body: 'Hay una novedad en la app.',
+    url: '/misiones',
+  }
+
+  if (event.data) {
+    try {
+      payload = { ...payload, ...event.data.json() }
+    } catch {
+      payload.body = event.data.text() || payload.body
+    }
+  }
+
+  const title = payload.title || 'verano.'
+  const body = payload.body || 'Hay una novedad en la app.'
+  const url = payload.url || '/misiones'
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      data: { url },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+
+  const fallback = new URL('/misiones', self.location.origin)
+  let target = fallback
+
+  try {
+    const parsed = new URL(
+      event.notification.data?.url || '/misiones',
+      self.location.origin,
+    )
+    target = parsed.origin === self.location.origin ? parsed : fallback
+  } catch {
+    target = fallback
+  }
+
+  event.waitUntil(
+    (async () => {
+      const windowClients = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      })
+
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          await client.focus()
+
+          if ('navigate' in client) {
+            await client.navigate(target.href).catch(() => undefined)
+          }
+
+          return
+        }
+      }
+
+      if (self.clients.openWindow) {
+        await self.clients.openWindow(target.href)
+      }
+    })(),
+  )
+})

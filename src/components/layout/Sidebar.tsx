@@ -5,6 +5,7 @@ import { getSeasonInfo } from '../../lib/season'
 import { cn } from '../../lib/cn'
 import { Brand } from '../Brand'
 import { InstallAppButton } from '../pwa/InstallAppButton'
+import { PushNotificationsButton } from '../pwa/PushNotificationsButton'
 import { SunMark } from '../SunMark'
 
 interface SidebarProps {
@@ -84,6 +85,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           </nav>
 
           <InstallAppButton />
+          <PushNotificationsButton className="mt-3" />
 
           <div className="mt-auto pt-10">
             <div className="rounded-xl border border-line bg-[#0d1320] p-4">
