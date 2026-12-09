@@ -260,6 +260,7 @@ create table if not exists public.achievements (
       'level_6'
     )
   ),
+  is_secret boolean not null default false,
   image_url text,
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),

@@ -75,6 +75,7 @@ export function AchievementFormModal({
   const [color, setColor] = useState<string>(ACHIEVEMENT_COLORS[0].value)
   const [icon, setIcon] = useState<AchievementIcon>('trophy')
   const [criteria, setCriteria] = useState<AchievementCriteria>('manual')
+  const [isSecret, setIsSecret] = useState(false)
   const [imageUrl, setImageUrl] = useState<string | undefined>(undefined)
   const [imageFile, setImageFile] = useState<File | undefined>(undefined)
   const [iconError, setIconError] = useState<string | null>(null)
@@ -93,6 +94,7 @@ export function AchievementFormModal({
       setColor(achievement.color)
       setIcon(achievement.icon)
       setCriteria(achievement.criteria)
+      setIsSecret(achievement.isSecret)
       setImageUrl(achievement.imageUrl)
       setImageFile(undefined)
     } else {
@@ -104,6 +106,7 @@ export function AchievementFormModal({
       setColor(ACHIEVEMENT_COLORS[0].value)
       setIcon('trophy')
       setCriteria('manual')
+      setIsSecret(false)
       setImageUrl(undefined)
       setImageFile(undefined)
     }
@@ -132,6 +135,7 @@ export function AchievementFormModal({
     color,
     icon,
     criteria,
+    isSecret,
     imageUrl,
     earnedBy: [],
     createdAt: '',
@@ -187,6 +191,7 @@ export function AchievementFormModal({
         color,
         icon,
         criteria,
+        isSecret,
         imageUrl,
         imageFile,
       })
@@ -406,6 +411,45 @@ export function AchievementFormModal({
                   )
                 })}
               </div>
+            </section>
+
+            <section>
+              <label
+                className={cn(
+                  'flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition',
+                  isSecret
+                    ? 'border-[#4b3f6b] bg-[#1b1730]'
+                    : 'border-line bg-[#0b101b] hover:border-[#2a3648]',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={isSecret}
+                  onChange={(event) => setIsSecret(event.target.checked)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition',
+                    isSecret
+                      ? 'border-[#c5b8f0] bg-[#c5b8f0] text-[#1b1730]'
+                      : 'border-line bg-[#111622] text-transparent',
+                  )}
+                >
+                  <Check size={13} strokeWidth={3} />
+                </span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-[12px] font-semibold text-white">
+                    <EyeOff size={13} strokeWidth={1.9} className="text-[#c5b8f0]" />
+                    🔒 Logro oculto (secreto hasta desbloquearse)
+                  </span>
+                  <span className="mt-1 block text-[10px] leading-relaxed text-muted">
+                    Tomi, Nico y Mateo verán “?” y “...” hasta conseguirlo. Gero
+                    siempre ve la información real y una etiqueta “Oculto”.
+                  </span>
+                </span>
+              </label>
             </section>
 
             <section>

@@ -41,6 +41,7 @@ interface AchievementRow {
   color: string
   icon: string
   criteria: string
+  is_secret: boolean | null
   image_url: string | null
   created_at: string
   achievement_awards?: Array<{ user_id: string }>
@@ -137,6 +138,7 @@ async function mapAchievementRow(
     color: row.color,
     icon: row.icon as AchievementIcon,
     criteria: isAchievementCriteria(row.criteria) ? row.criteria : 'manual',
+    isSecret: Boolean(row.is_secret),
     imageUrl,
     imagePath,
     createdAt: row.created_at,
@@ -258,6 +260,7 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
           color: draft.color,
           icon: draft.icon,
           criteria: draft.criteria,
+          is_secret: draft.isSecret,
           image_url: imageValue,
           created_by: user.profileId,
         })
@@ -311,6 +314,7 @@ export function AchievementsProvider({ children }: { children: ReactNode }) {
           color: draft.color,
           icon: draft.icon,
           criteria: draft.criteria,
+          is_secret: draft.isSecret,
           image_url: nextImage,
         })
         .eq('id', id)

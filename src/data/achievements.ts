@@ -67,6 +67,8 @@ export interface AchievementDraft {
   icon: AchievementIcon
   /** Condición automática o `manual` para asignarlo desde el panel. */
   criteria: AchievementCriteria
+  /** Oculta la identidad del logro hasta que el integrante lo desbloquee. */
+  isSecret: boolean
   imageUrl?: string
   /** Archivo elegido en el formulario, antes de subirlo a Storage. */
   imageFile?: File

@@ -9,10 +9,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { Achievement, AchievementType } from '../../data/achievements'
+import { useAuth } from '../../context/AuthContext'
 import { cn } from '../../lib/cn'
 import { AdminOnly } from '../AdminOnly'
 import { AchievementEmblem } from './AchievementEmblem'
 import { AchievementMenu } from './AchievementMenu'
+
+const SECRET_HEX = 'polygon(50% 2%, 94% 26%, 94% 74%, 50% 98%, 6% 74%, 6% 26%)'
 
 const TYPE_STYLES: Record<
   AchievementType,
@@ -37,6 +40,42 @@ interface AchievementCardProps {
   onDelete: (achievement: Achievement) => void
 }
 
+/** Insignia misteriosa para logros secretos todavía bloqueados. */
+function SecretAchievementEmblem() {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative flex h-[94px] w-[82px] shrink-0 items-center justify-center transition duration-300 group-hover:-translate-y-0.5"
+    >
+      <div
+        className="absolute inset-0"
+        style={{
+          background: 'linear-gradient(160deg, #4b3f6b, #1b1730)',
+          clipPath: SECRET_HEX,
+        }}
+      />
+      <div
+        className="absolute inset-[2px]"
+        style={{
+          background: 'linear-gradient(180deg, #171125 0%, #080610 100%)',
+          clipPath: SECRET_HEX,
+        }}
+      />
+      <div
+        className="absolute inset-[2px] opacity-40"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 18%, rgba(197,184,240,0.42), transparent 62%)',
+          clipPath: SECRET_HEX,
+        }}
+      />
+      <span className="relative z-10 select-none font-display text-[44px] font-semibold leading-none text-[#c5b8f0] drop-shadow-[0_0_16px_rgba(197,184,240,0.45)]">
+        ?
+      </span>
+    </div>
+  )
+}
+
 export function AchievementCard({
   achievement,
   earned,
@@ -44,8 +83,10 @@ export function AchievementCard({
   onEdit,
   onDelete,
 }: AchievementCardProps) {
+  const { isAdmin } = useAuth()
   const type = TYPE_STYLES[achievement.type]
   const TypeIcon = type.icon
+  const isHidden = achievement.isSecret && !earned && !isAdmin
 
   return (
     <article
@@ -68,17 +109,26 @@ export function AchievementCard({
 
       {/* z-30: el menú ⋮ debe quedar por encima del contenido de la tarjeta (z-10). */}
       <div className="relative z-30 flex w-full items-start justify-between gap-2">
-        <span
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9.5px] font-medium',
-            earned
-              ? type.className
-              : 'border-line bg-[#161d2a] text-muted/70',
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9.5px] font-medium',
+              earned
+                ? type.className
+                : 'border-line bg-[#161d2a] text-muted/70',
+            )}
+          >
+            <TypeIcon size={10} strokeWidth={2} />
+            {achievement.type}
+          </span>
+
+          {isAdmin && achievement.isSecret && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#3b3355] bg-[#1b1730] px-2 py-1 text-[9px] font-medium text-[#c5b8f0]">
+              <Lock size={9} strokeWidth={2.2} />
+              Oculto
+            </span>
           )}
-        >
-          <TypeIcon size={10} strokeWidth={2} />
-          {achievement.type}
-        </span>
+        </div>
 
         <AdminOnly>
           <AchievementMenu
@@ -91,12 +141,16 @@ export function AchievementCard({
       </div>
 
       <div className="relative z-10 mt-4 flex flex-col items-center">
-        <AchievementEmblem
-          achievement={achievement}
-          earned={earned}
-          size="lg"
-          className="transition duration-300 group-hover:-translate-y-0.5"
-        />
+        {isHidden ? (
+          <SecretAchievementEmblem />
+        ) : (
+          <AchievementEmblem
+            achievement={achievement}
+            earned={earned}
+            size="lg"
+            className="transition duration-300 group-hover:-translate-y-0.5"
+          />
+        )}
 
         <h3
           className={cn(
@@ -104,7 +158,7 @@ export function AchievementCard({
             earned ? 'text-white' : 'text-muted/75',
           )}
         >
-          {achievement.title}
+          {isHidden ? '...' : achievement.title}
         </h3>
         <p
           className={cn(
@@ -112,7 +166,9 @@ export function AchievementCard({
             earned ? 'text-muted' : 'text-muted/55',
           )}
         >
-          {achievement.description}
+          {isHidden
+            ? '¿Qué habrá que hacer para descubrirlo?'
+            : achievement.description}
         </p>
 
         <span

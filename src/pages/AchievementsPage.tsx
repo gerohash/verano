@@ -65,7 +65,7 @@ export default function AchievementsPage() {
   const lockedCount = achievements.length - earned.length
   const goldCount = achievements.filter((achievement) => achievement.type === 'Oro').length
   const secretCount = achievements.filter(
-    (achievement) => achievement.type === 'Secreto',
+    (achievement) => achievement.isSecret,
   ).length
   const percent =
     achievements.length > 0

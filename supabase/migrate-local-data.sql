@@ -116,7 +116,7 @@ set status = excluded.status,
 -- 5) Logros
 insert into public.achievements (
   id, title, description, xp, points, type, color, icon, criteria,
-  image_url, created_by, created_at, updated_at
+  is_secret, image_url, created_by, created_at, updated_at
 )
 select
   a->>'id',
@@ -128,6 +128,7 @@ select
   coalesce(nullif(a->>'color', ''), '#e5c158'),
   coalesce(nullif(a->>'icon', ''), 'trophy'),
   coalesce(nullif(a->>'criteria', ''), 'manual'),
+  coalesce((a->>'isSecret')::boolean, false),
   nullif(a->>'imageUrl', ''),
   (select p.id from public.profiles p where p.slug = 'gero' limit 1),
   coalesce(nullif(a->>'createdAt', '')::timestamptz, now()),
@@ -145,6 +146,7 @@ set title = excluded.title,
     color = excluded.color,
     icon = excluded.icon,
     criteria = excluded.criteria,
+    is_secret = excluded.is_secret,
     image_url = excluded.image_url,
     updated_at = now();
 
