@@ -277,7 +277,9 @@ begin
 end;
 $$;
 
--- 8. Aprobar por mayoría (3 o más SÍ).
+-- 8. Aprobar una propuesta.
+--    Antes de las 24 h se exige que hayan votado los 4 y que gane el SÍ.
+--    A las 24 h alcanza con tener más SÍ que NO, aunque no hayan votado los 4.
 create or replace function public.approve_mission_proposal(p_proposal_id uuid)
 returns public.missions
 language plpgsql
@@ -286,41 +288,6 @@ set search_path = public
 as $$
 declare
   v_yes integer;
-  v_proposal public.mission_proposals%rowtype;
-begin
-  if auth.uid() is null then
-    raise exception 'No autenticado';
-  end if;
-
-  select * into v_proposal
-  from public.mission_proposals
-  where id = p_proposal_id
-  for update;
-
-  if not found then
-    raise exception 'Propuesta no encontrada';
-  end if;
-
-  select count(*)::integer into v_yes
-  from jsonb_each_text(v_proposal.votes)
-  where value = 'yes';
-
-  if v_yes < 3 then
-    raise exception 'La propuesta todavía no tiene mayoría SÍ';
-  end if;
-
-  return public._create_mission_from_proposal(p_proposal_id);
-end;
-$$;
-
--- 9. Rechazar por mayoría (3 o más NO).
-create or replace function public.reject_mission_proposal(p_proposal_id uuid)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
   v_no integer;
   v_proposal public.mission_proposals%rowtype;
 begin
@@ -337,12 +304,67 @@ begin
     raise exception 'Propuesta no encontrada';
   end if;
 
-  select count(*)::integer into v_no
-  from jsonb_each_text(v_proposal.votes)
-  where value = 'no';
+  select
+    (count(*) filter (where value = 'yes'))::integer,
+    (count(*) filter (where value = 'no'))::integer
+  into v_yes, v_no
+  from jsonb_each_text(v_proposal.votes);
 
-  if v_no < 3 then
-    raise exception 'La propuesta todavía no tiene mayoría NO';
+  if v_proposal.created_at > now() - interval '24 hours' then
+    if (v_yes + v_no) < 4 then
+      raise exception 'La propuesta todavía está abierta';
+    end if;
+  end if;
+
+  if v_yes <= v_no then
+    raise exception 'La propuesta no tiene más votos SÍ que NO';
+  end if;
+
+  return public._create_mission_from_proposal(p_proposal_id);
+end;
+$$;
+
+-- 9. Rechazar una propuesta.
+--    Antes de las 24 h se exige que hayan votado los 4 y que gane el NO.
+--    A las 24 h alcanza con tener más NO que SÍ, aunque no hayan votado los 4.
+create or replace function public.reject_mission_proposal(p_proposal_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_yes integer;
+  v_no integer;
+  v_proposal public.mission_proposals%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select * into v_proposal
+  from public.mission_proposals
+  where id = p_proposal_id
+  for update;
+
+  if not found then
+    raise exception 'Propuesta no encontrada';
+  end if;
+
+  select
+    (count(*) filter (where value = 'yes'))::integer,
+    (count(*) filter (where value = 'no'))::integer
+  into v_yes, v_no
+  from jsonb_each_text(v_proposal.votes);
+
+  if v_proposal.created_at > now() - interval '24 hours' then
+    if (v_yes + v_no) < 4 then
+      raise exception 'La propuesta todavía está abierta';
+    end if;
+  end if;
+
+  if v_no <= v_yes then
+    raise exception 'La propuesta no tiene más votos NO que SÍ';
   end if;
 
   delete from public.mission_proposals where id = p_proposal_id;
@@ -351,8 +373,10 @@ begin
 end;
 $$;
 
--- 10. Desempate 2 a 2 con el número 1-100 elegido en la app.
---     1-50 => gana NO. 51-100 => gana SÍ.
+-- 10. Desempate 1-100 elegido en la app.
+--     Se habilita con cualquier empate con votos cuando ya pasaron 24 h,
+--     o antes si los 4 integrantes ya votaron (2-2).
+--     1-50 => gana SÍ. 51-100 => gana NO.
 create or replace function public.tiebreak_mission_proposal(
   p_proposal_id uuid,
   p_number integer
@@ -391,11 +415,16 @@ begin
   into v_yes, v_no
   from jsonb_each_text(v_proposal.votes);
 
-  if v_yes <> 2 or v_no <> 2 then
-    raise exception 'La propuesta no está empatada 2 a 2';
+  if v_yes = 0 or v_yes <> v_no then
+    raise exception 'La propuesta no está empatada';
   end if;
 
-  if p_number >= 51 then
+  if v_proposal.created_at > now() - interval '24 hours'
+     and (v_yes + v_no) < 4 then
+    raise exception 'La propuesta todavía está abierta';
+  end if;
+
+  if p_number <= 50 then
     v_mission := public._create_mission_from_proposal(p_proposal_id);
 
     return jsonb_build_object(
@@ -415,19 +444,34 @@ begin
 end;
 $$;
 
--- 11. Permisos de las RPC.
+-- 11. Alias v2 del desempate con el sentido nuevo.
+create or replace function public.tiebreak_mission_proposal_v2(
+  p_proposal_id uuid,
+  p_number integer
+)
+returns jsonb
+language sql
+security definer
+set search_path = public
+as $$
+  select public.tiebreak_mission_proposal(p_proposal_id, p_number);
+$$;
+
+-- 12. Permisos de las RPC.
 revoke all on function public._create_mission_from_proposal(uuid) from public;
 revoke all on function public.vote_mission_proposal(uuid, text) from public;
 revoke all on function public.approve_mission_proposal(uuid) from public;
 revoke all on function public.reject_mission_proposal(uuid) from public;
 revoke all on function public.tiebreak_mission_proposal(uuid, integer) from public;
+revoke all on function public.tiebreak_mission_proposal_v2(uuid, integer) from public;
 
 grant execute on function public.vote_mission_proposal(uuid, text) to authenticated;
 grant execute on function public.approve_mission_proposal(uuid) to authenticated;
 grant execute on function public.reject_mission_proposal(uuid) to authenticated;
 grant execute on function public.tiebreak_mission_proposal(uuid, integer) to authenticated;
+grant execute on function public.tiebreak_mission_proposal_v2(uuid, integer) to authenticated;
 
--- 12. Realtime para que las propuestas aparezcan sin recargar.
+-- 13. Realtime para que las propuestas aparezcan sin recargar.
 do $$
 begin
   if not exists (
@@ -441,5 +485,5 @@ begin
   end if;
 end $$;
 
--- 13. Refrescar el cache de PostgREST.
+-- 14. Refrescar el cache de PostgREST.
 notify pgrst, 'reload schema';

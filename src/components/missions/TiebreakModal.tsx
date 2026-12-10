@@ -41,7 +41,7 @@ export function TiebreakModal({
     setPhase('spinning')
     setError(null)
 
-    // Azar criptográfico uniforme: 50 números para NO y 50 para SÍ.
+    // Azar criptográfico uniforme: 50 números para SÍ y 50 para NO.
     const chosen =
       (window.crypto.getRandomValues(new Uint32Array(1))[0] % 100) + 1
     setTarget(chosen)
@@ -107,7 +107,7 @@ export function TiebreakModal({
   useEffect(() => cancelAnimation, [cancelAnimation])
 
   const markerLeft = 4 + ((displayNumber - 1) / 99) * 92
-  const resultIsYes = target !== null && target >= 51
+  const resultIsYes = target !== null && target <= 50
 
   return (
     <ModalShell
@@ -119,7 +119,7 @@ export function TiebreakModal({
       <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col sm:max-h-[90vh]">
         <header className="flex items-start justify-between gap-4 border-b border-line/70 px-5 py-5 sm:px-6">
           <div>
-            <p className="eyebrow text-gold/80">Desempate 2 a 2</p>
+            <p className="eyebrow text-gold/80">Desempate 1–100</p>
             <h2
               id="tiebreak-title"
               className="mt-1.5 text-[20px] font-semibold tracking-[-0.02em] text-white"
@@ -127,7 +127,7 @@ export function TiebreakModal({
               La suerte decide
             </h2>
             <p className="mt-1 text-[11.5px] text-muted">
-              Del 1 al 50 gana el NO. Del 51 al 100 gana el SÍ.
+              Del 1 al 50 gana el SÍ. Del 51 al 100 gana el NO.
             </p>
           </div>
           <button
@@ -160,16 +160,16 @@ export function TiebreakModal({
                 ? 'Girando la recta del 1 al 100…'
                 : phase === 'result'
                   ? resultIsYes
-                    ? 'Bando SÍ · 51-100'
-                    : 'Bando NO · 1-50'
+                    ? 'Bando SÍ · 1-50'
+                    : 'Bando NO · 51-100'
                   : 'Preparando el giro…'}
             </p>
           </div>
 
           <div className="relative mt-12 px-2 pb-1">
             <div className="relative h-5 overflow-hidden rounded-full border border-white/10 shadow-inner">
-              <div className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#7f1d1d] via-[#ef4444] to-[#f472b6]" />
-              <div className="absolute inset-y-0 right-0 w-1/2 bg-gradient-to-r from-[#34d399] to-[#38bdf8]" />
+              <div className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-[#34d399] to-[#38bdf8]" />
+              <div className="absolute inset-y-0 right-0 w-1/2 bg-gradient-to-r from-[#f472b6] via-[#ef4444] to-[#7f1d1d]" />
               <div className="absolute inset-y-0 left-1/2 w-px bg-white/60" />
             </div>
 
@@ -197,8 +197,8 @@ export function TiebreakModal({
             </div>
 
             <div className="mt-2 flex items-center justify-between text-[10px] font-semibold">
-              <span className="text-[#f9a8d4]">NO · 1-50</span>
-              <span className="text-mint">SÍ · 51-100</span>
+              <span className="text-mint">SÍ · 1-50</span>
+              <span className="text-[#f9a8d4]">NO · 51-100</span>
             </div>
           </div>
 

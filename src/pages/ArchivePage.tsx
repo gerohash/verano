@@ -14,7 +14,10 @@ import {
 } from 'lucide-react'
 import { ArchiveCard } from '../components/archive/ArchiveCard'
 import { ArchivePreviewModal } from '../components/archive/ArchivePreviewModal'
-import { ArchiveUploadModal } from '../components/archive/ArchiveUploadModal'
+import {
+  ArchiveUploadModal,
+  type ArchiveUploadBatchResult,
+} from '../components/archive/ArchiveUploadModal'
 import { DeleteArchiveModal } from '../components/archive/DeleteArchiveModal'
 import { PageHeader } from '../components/layout/PageHeader'
 import { useArchive } from '../context/ArchiveContext'
@@ -115,12 +118,35 @@ export default function ArchivePage() {
   }
 
   async function handleSubmit(draft: ArchiveDraft) {
-    if (!user) return
+    if (!user) throw new Error('No hay una sesión activa.')
     await addArchiveItem(draft, user.id)
+  }
+
+  function handleBatchComplete(result: ArchiveUploadBatchResult) {
     setFilter('Todas')
     setSort('recent')
-    setUploadOpen(false)
-    showToast('Archivo subido al verano.')
+
+    if (result.cancelled) {
+      showToast(
+        `Subida cancelada. ${result.uploaded} de ${result.total} archivos subidos.`,
+        'info',
+      )
+      return
+    }
+
+    if (result.failed > 0) {
+      showToast(
+        `Subida completada: ${result.uploaded} de ${result.total}. ${result.failed} no se pudieron subir.`,
+        'error',
+      )
+      return
+    }
+
+    showToast(
+      `${result.uploaded} archivo${result.uploaded === 1 ? '' : 's'} subido${
+        result.uploaded === 1 ? '' : 's'
+      } al verano.`,
+    )
   }
 
   async function handleDownload(item: ArchiveItem) {
@@ -433,6 +459,7 @@ export default function ArchivePage() {
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         onSubmit={handleSubmit}
+        onBatchComplete={handleBatchComplete}
       />
 
       <ArchivePreviewModal

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import {
   countProposalVotes,
+  isProposalExpired,
   proposalToDraft,
   type MissionProposal,
   type MissionProposalResolution,
@@ -77,6 +78,7 @@ interface MissionProposalsContextValue {
     number: number,
   ) => Promise<MissionProposalTiebreakResult>
   refreshProposals: () => Promise<MissionProposal[]>
+  checkExpiredMissionProposals: () => Promise<void>
 }
 
 const MissionProposalsContext =
@@ -137,6 +139,36 @@ function isMissingFunctionError(error: unknown): boolean {
     code === 'PGRST202' ||
     message.includes('Could not find the function') ||
     message.includes('schema cache')
+  )
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error) return error.message
+  if (
+    error &&
+    typeof error === 'object' &&
+    'message' in error &&
+    typeof (error as { message?: unknown }).message === 'string'
+  ) {
+    return (error as { message: string }).message
+  }
+  return ''
+}
+
+function isInsufficientMajorityError(error: unknown): boolean {
+  const message = errorText(error).toLowerCase()
+  // Sólo la versión vieja de las RPC exige 3 votos. Si el error dice
+  // “no tiene más votos SÍ que NO”, los votos cambiaron y no debemos forzar
+  // la resolución con una foto vieja de la propuesta.
+  return message.includes('mayoría') || message.includes('mayoria')
+}
+
+function isProposalMissingError(error: unknown): boolean {
+  const message = errorText(error).toLowerCase()
+  return (
+    message.includes('propuesta no encontrada') ||
+    message.includes('la propuesta ya no existe') ||
+    message.includes('no existe')
   )
 }
 
@@ -249,7 +281,7 @@ function localProposalFromDraft(
 }
 
 export function MissionProposalsProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, users } = useAuth()
   const { createMission, refreshMissions } = useMissions()
   const [proposals, setProposals] = useState<MissionProposal[]>([])
   const [loading, setLoading] = useState(false)
@@ -258,6 +290,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
 
   const proposalsRef = useRef<MissionProposal[]>([])
   const resolvingRef = useRef(new Set<string>())
+  const expiryCheckRef = useRef<Promise<void> | null>(null)
 
   useEffect(() => {
     proposalsRef.current = proposals
@@ -344,6 +377,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
     async (
       proposal: MissionProposal,
       outcome: 'approved' | 'rejected',
+      options?: { allowExpiredMajority?: boolean },
     ): Promise<MissionProposalResolution | null> => {
       if (resolvingRef.current.has(proposal.id)) return null
 
@@ -364,13 +398,26 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
             )
 
             if (error) {
-              if (isMissingFunctionError(error)) {
+              if (isProposalMissingError(error)) {
+                removeProposalFromState(proposal.id)
+                await refreshMissions()
+                return { outcome, proposal }
+              }
+
+              if (
+                isMissingFunctionError(error) ||
+                (options?.allowExpiredMajority &&
+                  isInsufficientMajorityError(error))
+              ) {
                 const mission = await createMission(proposalToDraft(proposal))
                 missionId = mission.id
-                await supabase
+                const { error: deleteError } = await supabase
                   .from('mission_proposals')
                   .delete()
                   .eq('id', proposal.id)
+                if (deleteError && !isProposalMissingError(deleteError)) {
+                  throw new Error(deleteError.message)
+                }
               } else {
                 throw new Error(error.message)
               }
@@ -386,12 +433,23 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
           })
 
           if (error) {
-            if (isMissingFunctionError(error)) {
+            if (isProposalMissingError(error)) {
+              removeProposalFromState(proposal.id)
+              return { outcome, proposal }
+            }
+
+            if (
+              isMissingFunctionError(error) ||
+              (options?.allowExpiredMajority &&
+                isInsufficientMajorityError(error))
+            ) {
               const { error: deleteError } = await supabase
                 .from('mission_proposals')
                 .delete()
                 .eq('id', proposal.id)
-              if (deleteError) throw new Error(deleteError.message)
+              if (deleteError && !isProposalMissingError(deleteError)) {
+                throw new Error(deleteError.message)
+              }
             } else {
               throw new Error(error.message)
             }
@@ -585,9 +643,14 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
       }
 
       const { yes, no } = countProposalVotes(updated.votes)
+      const voterCount = Math.max(
+        4,
+        users.filter((member) => Boolean(member.profileId)).length,
+      )
+      const allVoted = yes + no >= voterCount
 
-      if (yes >= 3 || no >= 3) {
-        const outcome = yes >= 3 ? 'approved' : 'rejected'
+      if (allVoted && yes !== no) {
+        const outcome = yes > no ? 'approved' : 'rejected'
         const resolution = await resolveProposal(updated, outcome)
 
         if (shouldNotify) {
@@ -617,7 +680,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
 
       return null
     },
-    [localFallback, resolveProposal, setLocalState, user],
+    [localFallback, resolveProposal, setLocalState, user, users],
   )
 
   const tiebreakProposal = useCallback(
@@ -626,10 +689,8 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
       number: number,
     ): Promise<MissionProposalTiebreakResult> => {
       if (!user) throw new Error('No hay una sesión activa.')
-      if (user.role !== 'admin') {
-        throw new Error(
-          'Solo el Admin (Gero) puede girar el desempate.',
-        )
+      if (!Number.isInteger(number) || number < 1 || number > 100) {
+        throw new Error('El número debe estar entre 1 y 100.')
       }
       if (resolvingRef.current.has(id)) {
         throw new Error('La propuesta se está resolviendo.')
@@ -642,7 +703,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
       setResolvingId(id)
 
       try {
-        let outcome: 'yes' | 'no' = number >= 51 ? 'yes' : 'no'
+        let outcome: 'yes' | 'no' = number <= 50 ? 'yes' : 'no'
         let missionId: string | undefined
         let shouldNotify = false
 
@@ -656,7 +717,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
           )
         } else {
           const { data, error } = await supabase.rpc(
-            'tiebreak_mission_proposal',
+            'tiebreak_mission_proposal_v2',
             {
               p_proposal_id: id,
               p_number: number,
@@ -718,6 +779,49 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
     ],
   )
 
+  const checkExpiredMissionProposals = useCallback(async () => {
+    if (!user) return
+    if (expiryCheckRef.current) return expiryCheckRef.current
+
+    const run = (async () => {
+      const now = Date.now()
+      const expired = proposalsRef.current.filter((proposal) =>
+        isProposalExpired(proposal.createdAt, now),
+      )
+
+      for (const proposal of expired) {
+        const { yes, no } = countProposalVotes(proposal.votes)
+
+        if (yes === 0 && no === 0) continue
+        if (yes === no) continue
+        if (resolvingRef.current.has(proposal.id)) continue
+
+        try {
+          await resolveProposal(
+            proposal,
+            yes > no ? 'approved' : 'rejected',
+            { allowExpiredMajority: true },
+          )
+        } catch {
+          // Se reintenta en la próxima carga de propuestas.
+        }
+      }
+    })()
+
+    expiryCheckRef.current = run
+
+    try {
+      await run
+    } finally {
+      expiryCheckRef.current = null
+    }
+  }, [resolveProposal, user])
+
+  useEffect(() => {
+    if (!user || loading || proposals.length === 0) return
+    void checkExpiredMissionProposals().catch(() => undefined)
+  }, [checkExpiredMissionProposals, loading, proposals, user])
+
   const value = useMemo<MissionProposalsContextValue>(
     () => ({
       proposals,
@@ -728,6 +832,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
       voteProposal,
       tiebreakProposal,
       refreshProposals: loadProposals,
+      checkExpiredMissionProposals,
     }),
     [
       proposals,
@@ -738,6 +843,7 @@ export function MissionProposalsProvider({ children }: { children: ReactNode }) 
       voteProposal,
       tiebreakProposal,
       loadProposals,
+      checkExpiredMissionProposals,
     ],
   )
 

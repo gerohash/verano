@@ -101,8 +101,8 @@ export function MissionProposalsSection() {
             Misiones por votar
           </h2>
           <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-muted">
-            Gero, Tomi, Nico y Mateo deciden juntos. Con 3 SÍ se aprueba; con 3
-            NO se elimina. Si queda 2 a 2, la suerte del 1 al 100 desempata.
+            Cuando votan los 4 o pasan 24 horas, gana la mayoría. Si hay empate
+            con votos, el 1–100 define: 1–50 SÍ y 51–100 NO.
           </p>
         </div>
 
@@ -127,7 +127,11 @@ export function MissionProposalsSection() {
           todavía no está migrada. Las propuestas y votos se guardan en este
           navegador. Ejecutá{' '}
           <span className="font-mono">supabase/step8-mission-proposals.sql</span>{' '}
-          para activar la votación entre los cuatro.
+          y{' '}
+          <span className="font-mono">
+            supabase/step13-mission-proposal-expiry.sql
+          </span>{' '}
+          para activar la votación y la resolución a las 24 horas.
         </p>
       )}
 

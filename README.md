@@ -76,9 +76,11 @@ supabase/schema.sql
 ```
 
 Si el proyecto ya estaba configurado antes de esta versión, ejecutá también
-`supabase/step8-mission-proposals.sql` y luego
-`supabase/step10-mission-assignments-duos.sql` para habilitar propuestas,
-participantes asignados y misiones 2v2.
+`supabase/step8-mission-proposals.sql`, luego
+`supabase/step10-mission-assignments-duos.sql` y por último
+`supabase/step13-mission-proposal-expiry.sql` para habilitar propuestas,
+participantes asignados, misiones 2v2 y la resolución automática a las 24 horas
+con desempate 1–100.
 
 3. Si los cuatro usuarios de Auth ya existían antes del esquema, ejecutá también:
 
@@ -145,6 +147,7 @@ supabase/
 - Esquema completo: [`supabase/schema.sql`](./supabase/schema.sql).
 - Migración incremental de propuestas: [`supabase/step8-mission-proposals.sql`](./supabase/step8-mission-proposals.sql).
 - Migración incremental de asignaciones y duplas: [`supabase/step10-mission-assignments-duos.sql`](./supabase/step10-mission-assignments-duos.sql).
+- Resolución a las 24 h y desempate 1–100: [`supabase/step13-mission-proposal-expiry.sql`](./supabase/step13-mission-proposal-expiry.sql).
 - Reparación de Logros: [`supabase/repair-achievements.sql`](./supabase/repair-achievements.sql).
 - Migración opcional de datos locales: [`supabase/migrate-local-data.sql`](./supabase/migrate-local-data.sql).
 - Guía de Supabase + Vercel/Netlify: [`DEPLOYMENT.md`](./DEPLOYMENT.md).

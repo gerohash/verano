@@ -11,6 +11,9 @@ export type ArchiveCategory = (typeof ARCHIVE_CATEGORIES)[number]
 export const ARCHIVE_MEDIA_TYPES = ['Video', 'Foto'] as const
 export type ArchiveMediaType = (typeof ARCHIVE_MEDIA_TYPES)[number]
 
+/** Límite configurado en el bucket privado `archive` (50 MB). */
+export const ARCHIVE_MAX_BUCKET_FILE_SIZE = 52_428_800
+
 export interface ArchiveDraft {
   /** Nombre personalizado que se muestra en la galería. */
   title: string

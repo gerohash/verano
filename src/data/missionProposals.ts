@@ -9,6 +9,46 @@ export type MissionVote = 'yes' | 'no'
 
 export type MissionVotes = Record<string, MissionVote>
 
+/** Una propuesta se resuelve automáticamente a las 24 horas. */
+export const MISSION_PROPOSAL_LIFETIME_MS = 24 * 60 * 60 * 1000
+
+export function proposalAgeMs(createdAt: string, now = Date.now()): number {
+  const created = new Date(createdAt).getTime()
+  if (!Number.isFinite(created)) return 0
+  return Math.max(0, now - created)
+}
+
+export function proposalRemainingMs(
+  createdAt: string,
+  now = Date.now(),
+): number {
+  return Math.max(0, MISSION_PROPOSAL_LIFETIME_MS - proposalAgeMs(createdAt, now))
+}
+
+export function isProposalExpired(
+  createdAt: string,
+  now = Date.now(),
+): boolean {
+  const created = new Date(createdAt).getTime()
+  return Number.isFinite(created) && now - created >= MISSION_PROPOSAL_LIFETIME_MS
+}
+
+/** “45 min”, “3 h 12 min” o “1 d 4 h” para la tarjeta de la propuesta. */
+export function formatProposalDuration(ms: number): string {
+  const totalMinutes = Math.max(0, Math.ceil(ms / 60_000))
+  const days = Math.floor(totalMinutes / 1_440)
+  const hours = Math.floor((totalMinutes % 1_440) / 60)
+  const minutes = totalMinutes % 60
+
+  if (days > 0) {
+    return hours > 0 ? `${days} d ${hours} h` : `${days} d`
+  }
+  if (hours > 0) {
+    return minutes > 0 ? `${hours} h ${minutes} min` : `${hours} h`
+  }
+  return `${Math.max(1, minutes)} min`
+}
+
 /** Propuesta de misión guardada en `mission_proposals`. */
 export interface MissionProposal {
   id: string
@@ -67,7 +107,7 @@ export function countProposalVotes(votes: MissionVotes): {
 
 export function isProposalTie(votes: MissionVotes): boolean {
   const { yes, no } = countProposalVotes(votes)
-  return yes === 2 && no === 2
+  return yes > 0 && yes === no
 }
 
 /** Convierte una propuesta en el borrador que espera el formulario/misiones. */

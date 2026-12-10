@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   Check,
   Clock3,
@@ -12,6 +13,11 @@ import {
 } from 'lucide-react'
 import {
   countProposalVotes,
+  formatProposalDuration,
+  isProposalExpired,
+  isProposalTie,
+  proposalAgeMs,
+  proposalRemainingMs,
   type MissionProposal,
   type MissionVote,
 } from '../../data/missionProposals'
@@ -38,9 +44,22 @@ export function MissionProposalCard({
   onVote,
   onTiebreak,
 }: MissionProposalCardProps) {
-  const { user, users, isAdmin } = useAuth()
+  const { user, users } = useAuth()
+  const [now, setNow] = useState(() => Date.now())
   const { yes, no } = countProposalVotes(proposal.votes)
-  const tied = yes === 2 && no === 2
+  const tied = isProposalTie(proposal.votes)
+  const expired = isProposalExpired(proposal.createdAt, now)
+  const ageMs = proposalAgeMs(proposal.createdAt, now)
+  const remainingMs = proposalRemainingMs(proposal.createdAt, now)
+  const voterCount = Math.max(
+    4,
+    users.filter((member) => Boolean(member.profileId)).length,
+  )
+  const allVoted = yes + no >= voterCount
+  const tiebreakReady = tied && (expired || allVoted)
+  const timingLabel = expired
+    ? `Abierta hace ${formatProposalDuration(ageMs)}`
+    : `Cierra en ${formatProposalDuration(remainingMs)}`
   const myVote = user ? proposal.votes[user.id] : undefined
   const proposer = proposal.createdBy
     ? users.find((member) => member.profileId === proposal.createdBy)
@@ -52,6 +71,11 @@ export function MissionProposalCard({
     (member) => Boolean(member.profileId) && !proposal.votes[member.id],
   )
   const busy = voting || resolving
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   return (
     <article className="card flex h-full flex-col p-5">
@@ -73,6 +97,17 @@ export function MissionProposalCard({
               : proposal.isGroup
                 ? 'Grupal'
                 : 'Individual'}
+          </span>
+          <span
+            className="inline-flex items-center gap-1 rounded-full border border-line bg-[#0b101b] px-2.5 py-0.5 text-[9.5px] font-medium text-fog"
+            title={new Date(proposal.createdAt).toLocaleString('es-AR')}
+          >
+            <Clock3
+              size={10}
+              strokeWidth={1.9}
+              className={expired ? 'text-gold' : 'text-muted'}
+            />
+            {timingLabel}
           </span>
         </div>
 
@@ -187,30 +222,25 @@ export function MissionProposalCard({
         )}
       </div>
 
-      {tied ? (
+      {tiebreakReady ? (
         <div className="mt-auto pt-4">
-          {isAdmin ? (
-            <div className="rounded-xl border border-gold/30 bg-gold/[0.06] p-3 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-gold">
-                ¡EMPATE 2 A 2!
-              </p>
-              <button
-                type="button"
-                onClick={() => onTiebreak(proposal)}
-                disabled={busy}
-                className="btn-gold mt-2.5 h-9 w-full px-3 text-[11.5px]"
-              >
-                <Dices size={14} strokeWidth={1.9} />
-                Desempatar al azar (1 - 100)
-              </button>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-gold/30 bg-gold/[0.06] p-3 text-center">
-              <p className="text-[11px] font-semibold leading-relaxed text-gold">
-                Empate 2 a 2 — Solo el Admin (Gero) puede girar el desempate
-              </p>
-            </div>
-          )}
+          <div className="rounded-xl border border-gold/30 bg-gold/[0.06] p-3 text-center">
+            <p className="text-[11px] font-bold leading-relaxed text-gold">
+              ⚖️ ¡Empate! Se define con un 1–100
+            </p>
+            <button
+              type="button"
+              onClick={() => onTiebreak(proposal)}
+              disabled={busy}
+              className="btn-gold mt-2.5 h-9 w-full px-3 text-[11.5px]"
+            >
+              <Dices size={14} strokeWidth={1.9} />
+              🎲 Tirar 1–100 (Desempatar)
+            </button>
+            <p className="mt-1.5 text-[9.5px] text-gold-soft/80">
+              1–50 gana SÍ · 51–100 gana NO
+            </p>
+          </div>
         </div>
       ) : myVote ? (
         <p className="mt-auto pt-4 text-[10.5px] text-muted">
